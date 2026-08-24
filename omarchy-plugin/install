@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Install this repo-local Omarchy plugin by symlinking it into Omarchy."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PLUGIN_ID = "thatbeautifuldream.milluboard-notifications"
+PLUGIN_NAME = "MilluBoard Notifications"
+
+
+def load_shell_config(path: Path) -> dict:
+  if path.exists():
+    return json.loads(path.read_text(encoding="utf-8"))
+  default = Path("/usr/share/omarchy/config/omarchy/shell.json")
+  if default.exists():
+    return json.loads(default.read_text(encoding="utf-8"))
+  return {"version": 1, "plugins": [], "bar": {"layout": {"left": [], "center": [], "right": []}}}
+
+
+def ensure_plugin_enabled(config: dict) -> None:
+  plugins = config.setdefault("plugins", [])
+  if not any(isinstance(item, dict) and item.get("id") == PLUGIN_ID for item in plugins):
+    plugins.append({"id": PLUGIN_ID})
+
+
+def ensure_bar_widget(config: dict) -> None:
+  bar = config.setdefault("bar", {})
+  layout = bar.setdefault("layout", {})
+  right = layout.setdefault("right", [])
+  for section in ("left", "center", "right"):
+    entries = layout.get(section, [])
+    if any(isinstance(item, dict) and item.get("id") == PLUGIN_ID for item in entries):
+      return
+  entry = {"id": PLUGIN_ID}
+  preferred_after = ["thatbeautifuldream.homelab", "omarchy.tray"]
+  insert_at = len(right)
+  for target in preferred_after:
+    for index, item in enumerate(right):
+      if isinstance(item, dict) and item.get("id") == target:
+        insert_at = index + 1
+        break
+    if insert_at != len(right):
+      break
+  right.insert(insert_at, entry)
+
+
+def write_shell_config(path: Path, config: dict) -> None:
+  path.parent.mkdir(parents=True, exist_ok=True)
+  path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def install_symlink(plugin_dir: Path, target: Path) -> None:
+  target.parent.mkdir(parents=True, exist_ok=True)
+  if target.is_symlink() and target.resolve() == plugin_dir:
+    return
+  if target.exists() or target.is_symlink():
+    backup = target.parent / f".{target.name}.bak.{int(time.time())}"
+    shutil.move(str(target), str(backup))
+    print(f"Backed up existing plugin to {backup}")
+  os.symlink(plugin_dir, target, target_is_directory=True)
+
+
+def maybe_rescan_shell() -> None:
+  if not shutil.which("omarchy-shell"):
+    return
+  subprocess.run(["omarchy-shell", "shell", "rescanPlugins"], check=False, timeout=5)
+
+
+def main() -> int:
+  plugin_dir = Path(__file__).resolve().parent
+  target = Path.home() / ".config/omarchy/plugins" / PLUGIN_ID
+  shell_config = Path.home() / ".config/omarchy/shell.json"
+
+  install_symlink(plugin_dir, target)
+  config = load_shell_config(shell_config)
+  ensure_plugin_enabled(config)
+  ensure_bar_widget(config)
+  write_shell_config(shell_config, config)
+  maybe_rescan_shell()
+
+  env_paths = [plugin_dir / "../.env", plugin_dir / "config.env", Path.home() / ".config/omarchy/milluboard-notifications.env"]
+  has_token = any(path.resolve().exists() and "API_TOKEN=" in path.resolve().read_text(encoding="utf-8", errors="ignore") for path in env_paths)
+  print(f"Installed {PLUGIN_NAME} as {target}")
+  print(f"Enabled {PLUGIN_ID} in {shell_config}")
+  if not has_token:
+    print("Token not found. Set MILLUBOARD_API_TOKEN or API_TOKEN in repo .env, omarchy-plugin/config.env, or ~/.config/omarchy/milluboard-notifications.env", file=sys.stderr)
+  return 0
+
+
+if __name__ == "__main__":
+  raise SystemExit(main())

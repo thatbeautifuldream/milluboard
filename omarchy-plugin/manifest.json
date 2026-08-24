@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "thatbeautifuldream.milluboard-notifications",
+  "name": "MilluBoard Notifications",
+  "version": "0.1.0",
+  "author": "Milind Mishra",
+  "description": "Forwards Omarchy desktop notifications to a local MilluBoard ESP32 display.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "MilluBoard",
+    "description": "Shows ESP32 notification forwarding status and opens the board on click.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

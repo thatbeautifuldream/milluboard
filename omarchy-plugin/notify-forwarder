@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Forward Freedesktop/Omarchy notifications to a MilluBoard HTTP display."""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import datetime as dt
+import html
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Iterable
+
+PLUGIN_ID = "thatbeautifuldream.milluboard-notifications"
+DEFAULT_BOARD_URL = "http://192.168.1.15"
+DEFAULT_LOOPS = 1
+MAX_MESSAGE_CHARS = 80
+DBUS_MATCH = "type='method_call',interface='org.freedesktop.Notifications',member='Notify'"
+STRING_RE = re.compile(r'^\s+string "(.*)"\s*$')
+TAG_RE = re.compile(r"<[^>]+>")
+SPACE_RE = re.compile(r"\s+")
+STOP = False
+
+
+def now_iso() -> str:
+  return dt.datetime.now(dt.timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def parse_env_file(path: Path) -> dict[str, str]:
+  values: dict[str, str] = {}
+  try:
+    lines = path.read_text(encoding="utf-8").splitlines()
+  except FileNotFoundError:
+    return values
+  except OSError as exc:
+    print(f"{PLUGIN_ID}: could not read {path}: {exc}", file=sys.stderr)
+    return values
+
+  for raw in lines:
+    line = raw.strip()
+    if not line or line.startswith("#") or "=" not in line:
+      continue
+    key, value = line.split("=", 1)
+    key = key.strip()
+    value = value.strip()
+    if not key:
+      continue
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+      value = value[1:-1]
+    values[key] = value
+  return values
+
+
+def load_config(plugin_dir: Path) -> dict[str, str]:
+  xdg_config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+  candidates = [
+    plugin_dir / "config.env",
+    plugin_dir.parent / ".env",
+    xdg_config / "omarchy" / "milluboard-notifications.env",
+  ]
+  config: dict[str, str] = {}
+  for path in candidates:
+    config.update(parse_env_file(path))
+  for key, value in os.environ.items():
+    if key.startswith("MILLUBOARD_") or key == "API_TOKEN":
+      config[key] = value
+  return config
+
+
+def configured_url(config: dict[str, str]) -> str:
+  return config.get("MILLUBOARD_URL", DEFAULT_BOARD_URL).rstrip("/") or DEFAULT_BOARD_URL
+
+
+def configured_token(config: dict[str, str]) -> str:
+  return config.get("MILLUBOARD_API_TOKEN") or config.get("API_TOKEN", "")
+
+
+def configured_loops(config: dict[str, str]) -> int:
+  try:
+    loops = int(config.get("MILLUBOARD_LOOPS", str(DEFAULT_LOOPS)))
+  except ValueError:
+    loops = DEFAULT_LOOPS
+  return max(1, min(5, loops))
+
+
+def write_state(path: Path, **state: object) -> None:
+  path.parent.mkdir(parents=True, exist_ok=True)
+  payload = {
+    "version": 1,
+    "plugin_id": PLUGIN_ID,
+    "updated_at": now_iso(),
+    **state,
+  }
+  fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent), text=True)
+  try:
+    with os.fdopen(fd, "w", encoding="utf-8") as tmp:
+      json.dump(payload, tmp, ensure_ascii=False, separators=(",", ":"))
+      tmp.write("\n")
+    os.replace(tmp_name, path)
+  finally:
+    try:
+      os.unlink(tmp_name)
+    except FileNotFoundError:
+      pass
+
+
+def decode_dbus_string(line: str) -> str | None:
+  match = STRING_RE.match(line.rstrip("\n"))
+  if not match:
+    return None
+  literal = '"' + match.group(1) + '"'
+  try:
+    value = ast.literal_eval(literal)
+  except (SyntaxError, ValueError):
+    value = match.group(1).replace('\\"', '"').replace('\\\\', '\\')
+  return str(value)
+
+
+def clean_part(value: str) -> str:
+  text = html.unescape(TAG_RE.sub(" ", value or ""))
+  return SPACE_RE.sub(" ", text.replace("\r", " ").replace("\n", " ")).strip()
+
+
+def limit_message(value: str) -> str:
+  text = SPACE_RE.sub(" ", value).strip()
+  if not text:
+    return "Notification"
+  if len(text) <= MAX_MESSAGE_CHARS:
+    return text
+  return text[: MAX_MESSAGE_CHARS - 3].rstrip() + "..."
+
+
+def format_notification(app: str, summary: str, body: str) -> str:
+  app = clean_part(app)
+  summary = clean_part(summary)
+  body = clean_part(body)
+  parts: list[str] = []
+  if summary:
+    parts.append(summary)
+  if body and body.casefold() != summary.casefold():
+    parts.append(body)
+  message = " - ".join(parts) if parts else "Notification"
+  if app and app.casefold() not in message.casefold():
+    message = f"{app}: {message}"
+  return limit_message(message)
+
+
+def send_message(message: str, config: dict[str, str], state_path: Path, dry_run: bool) -> bool:
+  board_url = configured_url(config)
+  token = configured_token(config)
+  loops = configured_loops(config)
+  if not token:
+    write_state(
+      state_path,
+      board_url=board_url,
+      configured=False,
+      connected=False,
+      phase="Missing token",
+      last_message=message,
+      last_error="Set MILLUBOARD_API_TOKEN or API_TOKEN in .env/config/env",
+    )
+    return False
+
+  payload = json.dumps({"message": message, "loops": loops}).encode("utf-8")
+  if dry_run:
+    print(json.dumps({"url": board_url + "/api/v1/display/message", "message": message, "loops": loops}, ensure_ascii=False))
+    write_state(
+      state_path,
+      board_url=board_url,
+      configured=True,
+      connected=True,
+      phase="Dry run",
+      last_message=message,
+      last_error="",
+    )
+    return True
+
+  request = urllib.request.Request(
+    board_url + "/api/v1/display/message",
+    data=payload,
+    headers={
+      "Authorization": f"Bearer {token}",
+      "Content-Type": "application/json",
+      "User-Agent": PLUGIN_ID,
+    },
+    method="POST",
+  )
+  try:
+    with urllib.request.urlopen(request, timeout=float(config.get("MILLUBOARD_TIMEOUT", "2.5"))) as response:
+      response.read(256)
+    write_state(
+      state_path,
+      board_url=board_url,
+      configured=True,
+      connected=True,
+      phase="Online",
+      last_message=message,
+      last_error="",
+      last_sent_at=now_iso(),
+    )
+    return True
+  except urllib.error.HTTPError as exc:
+    error = f"HTTP {exc.code}"
+  except (urllib.error.URLError, TimeoutError, OSError) as exc:
+    error = str(exc.reason if isinstance(exc, urllib.error.URLError) else exc)
+
+  write_state(
+    state_path,
+    board_url=board_url,
+    configured=True,
+    connected=False,
+    phase="Board unavailable",
+    last_message=message,
+    last_error=error,
+  )
+  return False
+
+
+def notification_messages(lines: Iterable[str]) -> Iterable[str]:
+  in_notify = False
+  strings: list[str] = []
+  for line in lines:
+    if "member=Notify" in line and "org.freedesktop.Notifications" in line:
+      in_notify = True
+      strings = []
+      continue
+    if not in_notify:
+      continue
+    value = decode_dbus_string(line)
+    if value is None:
+      continue
+    strings.append(value)
+    if len(strings) == 4:
+      yield format_notification(strings[0], strings[2], strings[3])
+      in_notify = False
+      strings = []
+
+
+def handle_signal(signum: int, frame: object) -> None:
+  global STOP
+  STOP = True
+
+
+def run_monitor(plugin_dir: Path, state_path: Path, dry_run: bool) -> int:
+  if not shutil.which("dbus-monitor"):
+    write_state(
+      state_path,
+      board_url=DEFAULT_BOARD_URL,
+      configured=False,
+      connected=False,
+      phase="Missing dbus-monitor",
+      last_message="",
+      last_error="Install dbus-monitor from dbus",
+    )
+    return 127
+
+  config = load_config(plugin_dir)
+  write_state(
+    state_path,
+    board_url=configured_url(config),
+    configured=bool(configured_token(config)),
+    connected=False,
+    phase="Watching",
+    last_message="",
+    last_error="" if configured_token(config) else "Missing token",
+  )
+
+  process = subprocess.Popen(
+    ["dbus-monitor", "--session", DBUS_MATCH],
+    stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE,
+    text=True,
+    encoding="utf-8",
+    errors="replace",
+    bufsize=1,
+  )
+  try:
+    assert process.stdout is not None
+    for message in notification_messages(process.stdout):
+      if STOP:
+        break
+      config = load_config(plugin_dir)
+      send_message(message, config, state_path, dry_run)
+  finally:
+    process.terminate()
+    try:
+      process.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+      process.kill()
+  return 0
+
+
+def self_test() -> int:
+  sample = [
+    'method call time=0 sender=:1.2 -> destination=:1.3 serial=1 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify\n',
+    '   string "notify-send"\n',
+    '   uint32 0\n',
+    '   string ""\n',
+    '   string "Build passed"\n',
+    '   string "Kitchen deploy <b>finished</b>"\n',
+  ]
+  messages = list(notification_messages(sample))
+  expected = "notify-send: Build passed - Kitchen deploy finished"
+  if messages != [expected]:
+    print(json.dumps({"expected": expected, "actual": messages}, ensure_ascii=False), file=sys.stderr)
+    return 1
+  print(messages[0])
+  return 0
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser(description="Forward desktop notifications to MilluBoard")
+  parser.add_argument("--state", default=str(Path.home() / ".local/state/omarchy/milluboard-notifications.json"))
+  parser.add_argument("--dry-run", action="store_true")
+  parser.add_argument("--once", metavar="MESSAGE")
+  parser.add_argument("--self-test", action="store_true")
+  args = parser.parse_args()
+
+  signal.signal(signal.SIGTERM, handle_signal)
+  signal.signal(signal.SIGINT, handle_signal)
+
+  plugin_dir = Path(__file__).resolve().parent
+  state_path = Path(args.state).expanduser()
+
+  if args.self_test:
+    return self_test()
+  if args.once is not None:
+    return 0 if send_message(limit_message(args.once), load_config(plugin_dir), state_path, args.dry_run) else 1
+  return run_monitor(plugin_dir, state_path, args.dry_run)
+
+
+if __name__ == "__main__":
+  raise SystemExit(main())
