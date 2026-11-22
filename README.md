@@ -7,7 +7,7 @@
 <img width="960" height="1280" alt="WhatsApp Image 2026-08-22 at 12 18 28 AM" src="https://github.com/user-attachments/assets/7832ebaa-e9bc-4462-9bca-5aefaaf790c4" />
 
 
-Homeboard aims to turn an ESP32 and an inexpensive LED matrix into a network-connected physical status board. It will eventually be controlled through a web interface and HTTP API served directly by the ESP32, with no separate server required.
+Homeboard (MilluBoard) runs a clock and scrolling status display on an ESP32 and a MAX7219 LED matrix. The ESP32 serves the dashboard and JSON API directly over Wi-Fi; no separate server is required.
 
 Possible messages include:
 
@@ -31,30 +31,11 @@ Browser / API / Scripts
     MAX7219 Display
 ```
 
-The ESP32 will eventually be responsible for:
+The dashboard follows your system's light or dark theme, reports live board status and recent clients, and lets you send temporary messages, toggle the onboard LED, and switch between AM/PM and seconds on the clock.
 
-```text
-Wi-Fi
-  │
-  ├── mDNS
-  │
-  ├── Web UI
-  │
-  ├── HTTP API
-  │
-  └── Display Controller
-            │
-            ▼
-         MAX7219
-```
+## Setup
 
-The device advertises itself over mDNS at `http://milluboard.local`.
-
-## Project status
-
-The ESP32 serves the dashboard and JSON API and drives the MAX7219 display. If the home network is unavailable, it creates a fallback access point named **MilluBoard**.
-
-### Try it
+Install Python 3 and PlatformIO Core, then connect the ESP32 with a USB data cable.
 
 1. To configure new Wi-Fi credentials, create a local `.env` file (already ignored by Git). Omit both settings to reuse Wi-Fi credentials saved on the ESP32:
 
@@ -63,34 +44,54 @@ The ESP32 serves the dashboard and JSON API and drives the MAX7219 display. If t
    WIFI_PASSWORD=your-network-password
    ```
 
-2. Upload the firmware and dashboard over USB. On macOS, pass the board’s serial port with `--port`:
+2. Upload the firmware and the dashboard files (including fonts) to the board:
 
    ```sh
    ./scripts/flash.py usb
    ```
 
-   All firmware and dashboard updates require a USB connection.
+   The script auto-detects the port. To select one explicitly, use `./scripts/flash.py usb --port /dev/cu.usbserial-0001`, replacing the path with your board's port.
 
-3. From any device on the same home network, open `http://milluboard.local`.
+3. On a device connected to the same home network, open `http://milluboard.local/`.
 
-Shell environment variables override `.env`. When supplied, Wi-Fi credentials are compiled into the firmware but never stored in tracked files.
+Shell environment variables override `.env`. Supplied Wi-Fi credentials are compiled into the firmware, so don't share firmware binaries built with your credentials.
 
-If the ESP32 cannot join the configured network within 15 seconds, join its **MilluBoard** fallback network using password `milluboard`, then open `http://milluboard.local` or `http://192.168.4.1`.
+**Updates are USB-only.** There is no over-the-air (OTA) flashing or browser upload. Rerun the flash script with the board connected to update both the firmware and dashboard.
 
-The dashboard reports live chip status, counts recent clients, displays temporary messages, and controls the onboard LED and clock format. The dashboard and API require no login: use the board on a trusted network and do not forward its HTTP port to the internet. Interactive API documentation is at `/docs`, with the OpenAPI document at `/openapi.json`.
+## Access and troubleshooting
 
-```text
-GET  /api/v1/status
-POST /api/v1/display/message   (text/plain body, 1-80 characters)
-POST /api/v1/led
-POST /api/v1/clock/mode        (text/plain body: ampm or seconds)
-```
+- **Use HTTP, not HTTPS.** The board serves plain HTTP on port 80. If your browser forces HTTPS, allow HTTP for this address or try the board's IP explicitly over HTTP.
+- **If `milluboard.local` doesn't resolve**, use `http://<board-ip>/`. Check your router's connected devices, or open `pio device monitor --baud 115200` and reset the board to see its address in the boot log.
+- **If the board can't join Wi-Fi at startup**, it starts a **MilluBoard** hotspot after about 15 seconds. Join it with password `milluboard`, then open `http://192.168.4.1/`.
+- **If the dashboard says `index unavailable`**, rerun the USB flash script to upload the LittleFS dashboard files as well as the firmware.
 
-Read status from the local network:
+The dashboard and API require **no login or API token**. Anyone who can reach the board can control it. Keep it on a trusted network and do not forward its HTTP port to the internet.
+
+## HTTP API
+
+Interactive API documentation is at `/docs`; the OpenAPI document is at `/openapi.json`.
+
+| Method | Path | Action |
+| --- | --- | --- |
+| `GET` | `/api/v1/status` | Read board status. |
+| `POST` | `/api/v1/display/message` | Scroll a temporary message: `text/plain` plays once, or send JSON with `message` and `loops` (1–5). Message length: 1–80 bytes. |
+| `POST` | `/api/v1/led` | Toggle the onboard LED. |
+| `POST` | `/api/v1/clock/mode` | Select `ampm` or `seconds`. |
+| `POST` | `/api/v1/clock/seconds` | Enable or disable seconds with `true` or `false`. |
+| `POST` | `/api/v1/clock/ampm` | Enable or disable the AM/PM label with `true` or `false`. |
+
+Read status or send a message from the local network:
 
 ```sh
 curl http://milluboard.local/api/v1/status
+curl -H 'Content-Type: application/json' \
+  --data '{"message":"BUILD PASSED","loops":2}' \
+  http://milluboard.local/api/v1/display/message
 ```
+
+## Omarchy notifications
+
+The optional Omarchy plugin forwards desktop notifications to the board. Set `MILLUBOARD_URL=http://milluboard.local` in `~/.config/omarchy/milluboard-notifications.env` (or use the board's current HTTP IP address), then run `./omarchy-plugin/install`. No API token is needed. Enable this only if you're comfortable showing notifications on the physical display.
 
 ## Hardware
 
