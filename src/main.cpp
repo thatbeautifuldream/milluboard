@@ -1,5 +1,4 @@
 #include <Arduino.h>
-#include <ArduinoOTA.h>
 #include <ESPmDNS.h>
 #include <LittleFS.h>
 #include <MD_Parola.h>
@@ -7,22 +6,10 @@
 #include <WiFi.h>
 #include <time.h>
 
-#ifndef WIFI_SSID
-#error "WIFI_SSID must be supplied by the PlatformIO build environment"
-#endif
-
-#ifndef WIFI_PASSWORD
-#error "WIFI_PASSWORD must be supplied by the PlatformIO build environment"
-#endif
-#ifndef API_TOKEN
-#error "API_TOKEN must be supplied by the PlatformIO build environment"
-#endif
-
 namespace {
 constexpr char kDeviceName[] = "MilluBoard";
 constexpr char kHostName[] = "milluboard";
 constexpr char kAccessPointPassword[] = "milluboard";
-constexpr char kApiToken[] = API_TOKEN;
 constexpr uint8_t kLedPin = 2;
 constexpr uint8_t kBootButtonPin = 0;
 constexpr uint8_t kMatrixDataPin = 23;  // DIN
@@ -159,17 +146,8 @@ bool parseMessageRequest(String &message, uint8_t &loops) {
   return message.length() >= 1 && message.length() <= 80 && loops >= 1 && loops <= kMaxMessageLoops;
 }
 
-const char kOpenApi[] PROGMEM = R"JSON({"openapi":"3.0.3","info":{"title":"MilluBoard API","version":"1.0.0","description":"Authenticated local HTTP API for MilluBoard."},"servers":[{"url":"http://milluboard.local"}],"components":{"securitySchemes":{"bearerAuth":{"type":"http","scheme":"bearer","bearerFormat":"API token"}},"schemas":{"MessageRequest":{"type":"string","minLength":1,"maxLength":80}}},"security":[{"bearerAuth":[]}],"paths":{"/api/v1/status":{"get":{"summary":"Get device status","responses":{"200":{"description":"Current status"},"401":{"description":"Missing or invalid token"}}}},"/api/v1/display/message":{"post":{"summary":"Set a persistent display message","requestBody":{"required":true,"content":{"text/plain":{"schema":{"$ref":"#/components/schemas/MessageRequest"}}}},"responses":{"200":{"description":"Updated status"},"400":{"description":"Invalid message"},"401":{"description":"Missing or invalid token"}}}},"/api/v1/led":{"post":{"summary":"Toggle the onboard LED","responses":{"200":{"description":"Updated status"},"401":{"description":"Missing or invalid token"}}}}}})JSON";
+const char kOpenApi[] PROGMEM = R"JSON({"openapi":"3.0.3","info":{"title":"MilluBoard API","version":"1.0.0","description":"Open HTTP API for a trusted local network."},"servers":[{"url":"/"}],"paths":{"/api/v1/status":{"get":{"summary":"Get device status","responses":{"200":{"description":"Current status"}}}},"/api/v1/display/message":{"post":{"summary":"Show a temporary display message","requestBody":{"required":true,"content":{"text/plain":{"schema":{"type":"string","minLength":1,"maxLength":80}},"application/json":{"schema":{"type":"object","required":["message"],"properties":{"message":{"type":"string","minLength":1,"maxLength":80},"loops":{"type":"integer","minimum":1,"maximum":5}}}}}},"responses":{"200":{"description":"Updated status"},"400":{"description":"Invalid message"}}}},"/api/v1/led":{"post":{"summary":"Toggle the onboard LED","responses":{"200":{"description":"Updated status"}}}},"/api/v1/clock/mode":{"post":{"summary":"Set the clock format","requestBody":{"required":true,"content":{"text/plain":{"schema":{"type":"string","enum":["ampm","seconds"]}}}},"responses":{"200":{"description":"Updated status"},"400":{"description":"Invalid mode"}}}}}})JSON";
 const char kDocsPage[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8"><title>MilluBoard API Docs</title></head><body><script id="api-reference" data-url="/openapi.json"></script><script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script></body></html>)HTML";
-
-bool authorized() {
-  const String header = server.header("Authorization");
-  const String expected = String("Bearer ") + kApiToken;
-  if (header == expected) return true;
-  server.sendHeader("WWW-Authenticate", "Bearer");
-  server.send(401, "application/json", "{\"error\":\"unauthorized\"}");
-  return false;
-}
 
 bool validTextBody(String &value) {
   if (server.hasHeader("Content-Length") && server.header("Content-Length").toInt() > 80) return false;
@@ -244,11 +222,9 @@ void configureRoutes() {
   });
   server.on("/docs", HTTP_GET, [] { server.send_P(200, "text/html", kDocsPage); });
   server.on("/openapi.json", HTTP_GET, [] { server.send_P(200, "application/json", kOpenApi); });
-  server.on("/api/v1/status", HTTP_GET, [] {
-    if (authorized()) sendJsonStatus();
-  });
+  server.serveStatic("/fonts/", LittleFS, "/fonts/");
+  server.on("/api/v1/status", HTTP_GET, sendJsonStatus);
   server.on("/api/v1/display/message", HTTP_POST, [] {
-    if (!authorized()) return;
     String nextMessage;
     uint8_t loops = 1;
     if (!parseMessageRequest(nextMessage, loops)) {
@@ -260,13 +236,11 @@ void configureRoutes() {
     sendJsonStatus();
   });
   server.on("/api/v1/led", HTTP_POST, [] {
-    if (!authorized()) return;
     ledOn = !ledOn;
     digitalWrite(kLedPin, ledOn ? HIGH : LOW);
     sendJsonStatus();
   });
   server.on("/api/v1/clock/seconds", HTTP_POST, [] {
-    if (!authorized()) return;
     const String value = server.arg("plain");
     if (value != "true" && value != "false") {
       server.send(400, "application/json", "{\"error\":\"body must be true or false\"}");
@@ -277,7 +251,6 @@ void configureRoutes() {
     sendJsonStatus();
   });
   server.on("/api/v1/clock/ampm", HTTP_POST, [] {
-    if (!authorized()) return;
     const String value = server.arg("plain");
     if (value != "true" && value != "false") {
       server.send(400, "application/json", "{\"error\":\"body must be true or false\"}");
@@ -288,7 +261,6 @@ void configureRoutes() {
     sendJsonStatus();
   });
   server.on("/api/v1/clock/mode", HTTP_POST, [] {
-    if (!authorized()) return;
     const String value = server.arg("plain");
     if (value != "seconds" && value != "ampm") {
       server.send(400, "application/json", "{\"error\":\"mode must be seconds or ampm\"}");
@@ -302,36 +274,20 @@ void configureRoutes() {
   server.onNotFound([] { server.send(404, "application/json", "{\"error\":\"not found\"}"); });
 }
 
-void configureOta() {
-  ArduinoOTA.setHostname(kHostName);
-  ArduinoOTA.setPassword(kApiToken);
-  ArduinoOTA.setPort(3232);
-  ArduinoOTA.setTimeout(10000);
-  ArduinoOTA.onStart([] { Serial.println("OTA: update started"); });
-  ArduinoOTA.onEnd([] { Serial.println("OTA: update complete"); });
-  ArduinoOTA.onError([](ota_error_t error) {
-    Serial.printf("OTA: error %u\n", static_cast<unsigned>(error));
-  });
-  ArduinoOTA.begin();
-}
-
 void refreshNetworkServices() {
-  if (fallbackAccessPoint) return;
-  if (WiFi.status() != WL_CONNECTED) {
+  if (!fallbackAccessPoint && WiFi.status() != WL_CONNECTED) {
     if (networkServicesStarted) {
-      ArduinoOTA.end();
       MDNS.end();
       networkServicesStarted = false;
-      Serial.println("mDNS/OTA: stopped while Wi-Fi is disconnected");
+      Serial.println("mDNS: stopped while Wi-Fi is disconnected");
     }
     return;
   }
-  const IPAddress currentIp = WiFi.localIP();
+  const IPAddress currentIp = fallbackAccessPoint ? WiFi.softAPIP() : WiFi.localIP();
   if (currentIp == IPAddress(0, 0, 0, 0) ||
       (networkServicesStarted && currentIp == networkServicesIp)) return;
 
   if (networkServicesStarted) {
-    ArduinoOTA.end();
     MDNS.end();
   }
   if (!MDNS.begin(kHostName)) {
@@ -340,17 +296,16 @@ void refreshNetworkServices() {
     return;
   }
   MDNS.addService("http", "tcp", 80);
-  configureOta();
   networkServicesIp = currentIp;
   networkServicesStarted = true;
-  Serial.printf("mDNS/OTA: active at %s (%s)\n", kHostName, currentIp.toString().c_str());
+  Serial.printf("mDNS: active at %s.local (%s)\n", kHostName, currentIp.toString().c_str());
 }
 }  // namespace
 
 void setup() {
   Serial.begin(115200);
-  const char *requiredHeaders[] = {"Authorization", "Content-Type", "Content-Length"};
-  server.collectHeaders(requiredHeaders, 3);
+  const char *requiredHeaders[] = {"Content-Type", "Content-Length"};
+  server.collectHeaders(requiredHeaders, 2);
   pinMode(kLedPin, OUTPUT);
   pinMode(kBootButtonPin, INPUT_PULLUP);
   bootButtonState = digitalRead(kBootButtonPin);
@@ -362,8 +317,12 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.setHostname(kHostName);
+#ifdef WIFI_SSID
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.printf("Connecting to %s", WIFI_SSID);
+#else
+  WiFi.begin();
+#endif
+  Serial.print("Connecting to Wi-Fi");
   const uint32_t connectionStartedAt = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - connectionStartedAt < 15000) {
     delay(250);
@@ -388,13 +347,11 @@ void setup() {
   Serial.println("MilluBoard playground started");
   Serial.printf("Mode: %s\n", fallbackAccessPoint ? "fallback access point" : "home Wi-Fi");
   Serial.printf("Open: http://%s.local or http://%s\n", kHostName, address.toString().c_str());
-  Serial.println("OTA: enabled");
   Serial.printf("mDNS: %s\n", networkServicesStarted ? "ok" : "pending");
 
 }
 
 void loop() {
-  ArduinoOTA.handle();
   server.handleClient();
   refreshNetworkServices();
   const bool messageFinished = matrix.displayAnimate();

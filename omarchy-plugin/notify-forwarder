@@ -71,17 +71,13 @@ def load_config(plugin_dir: Path) -> dict[str, str]:
   for path in candidates:
     config.update(parse_env_file(path))
   for key, value in os.environ.items():
-    if key.startswith("MILLUBOARD_") or key == "API_TOKEN":
+    if key.startswith("MILLUBOARD_"):
       config[key] = value
   return config
 
 
 def configured_url(config: dict[str, str]) -> str:
   return config.get("MILLUBOARD_URL", DEFAULT_BOARD_URL).rstrip("/") or DEFAULT_BOARD_URL
-
-
-def configured_token(config: dict[str, str]) -> str:
-  return config.get("MILLUBOARD_API_TOKEN") or config.get("API_TOKEN", "")
 
 
 def configured_loops(config: dict[str, str]) -> int:
@@ -156,19 +152,7 @@ def format_notification(app: str, summary: str, body: str) -> str:
 
 def send_message(message: str, config: dict[str, str], state_path: Path, dry_run: bool) -> bool:
   board_url = configured_url(config)
-  token = configured_token(config)
   loops = configured_loops(config)
-  if not token:
-    write_state(
-      state_path,
-      board_url=board_url,
-      configured=False,
-      connected=False,
-      phase="Missing token",
-      last_message=message,
-      last_error="Set MILLUBOARD_API_TOKEN or API_TOKEN in .env/config/env",
-    )
-    return False
 
   payload = json.dumps({"message": message, "loops": loops}).encode("utf-8")
   if dry_run:
@@ -188,7 +172,6 @@ def send_message(message: str, config: dict[str, str], state_path: Path, dry_run
     board_url + "/api/v1/display/message",
     data=payload,
     headers={
-      "Authorization": f"Bearer {token}",
       "Content-Type": "application/json",
       "User-Agent": PLUGIN_ID,
     },
@@ -267,11 +250,11 @@ def run_monitor(plugin_dir: Path, state_path: Path, dry_run: bool) -> int:
   write_state(
     state_path,
     board_url=configured_url(config),
-    configured=bool(configured_token(config)),
+    configured=True,
     connected=False,
     phase="Watching",
     last_message="",
-    last_error="" if configured_token(config) else "Missing token",
+    last_error="",
   )
 
   process = subprocess.Popen(

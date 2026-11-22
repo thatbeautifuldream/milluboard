@@ -1,35 +1,201 @@
 <!doctype html>
-<html lang="en" class="scheme-only-dark antialiased">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#000000">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fdfdfc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
   <title>MilluBoard</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    @font-face { font-family: Inter; src: url('/fonts/inter-variable-latin.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: Inter; src: url('/fonts/inter-variable-italic-latin.woff2') format('woff2'); font-weight: 100 900; font-style: italic; font-display: swap; }
+    @font-face { font-family: 'Google Sans Code'; src: url('/fonts/google-sans-code-variable.ttf') format('truetype'); font-weight: 300 800; font-display: swap; }
+    :root {
+      color-scheme: light dark;
+      --paper: #fdfdfc; --ink: #111; --muted: #62625e; --surface: #0000000a;
+      --accent: #0000000f; --rule: #00000012; --control: #00000030;
+      --underline: #00000026; --focus: #007aff80; --online: #28774b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #111; --ink: #fdfdfc; --muted: #a7a7a3; --surface: #ffffff0f;
+        --accent: #ffffff14; --rule: #ffffff1a; --control: #ffffff36;
+        --underline: #ffffff33; --focus: #3e9fff99; --online: #7ccc9b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.55 Inter, system-ui, sans-serif; font-feature-settings: 'cv11', 'cv02', 'cv03', 'cv04', 'ss01', 'ss03'; }
+    main { max-width: 582px; margin-inline: auto; padding: clamp(32px, 8vw, 80px) 24px 32px; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; letter-spacing: -.035em; }
+    h2, legend { font-size: 1rem; font-weight: 600; }
+    p { text-wrap: pretty; }
+    a { color: inherit; text-decoration-color: var(--underline); text-underline-offset: .24em; }
+    a:hover { text-decoration-color: currentColor; }
+    header { padding-bottom: 24px; }
+    header p { margin-top: 6px; }
+    section, footer { border-top: 1px solid var(--rule); padding-block: 22px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .muted, dt, footer { color: var(--muted); }
+    .status { display: inline-flex; align-items: center; gap: 8px; }
+    .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status[data-online='true']::before { background: var(--online); }
+    dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    dd { font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .mono { font-family: 'Google Sans Code', ui-monospace, monospace; font-feature-settings: normal; }
+    #message { margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: var(--surface); overflow-wrap: anywhere; }
+    form { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem auto; align-items: end; gap: 8px; margin-top: 14px; }
+    label span { display: block; margin-bottom: 4px; }
+    input, button { font: inherit; font-feature-settings: inherit; accent-color: var(--ink); }
+    input:not([type='radio']), button { border: 1px solid var(--control); border-radius: 6px; min-height: 44px; padding: 8px 10px; color: var(--ink); background: transparent; }
+    input:not([type='radio']) { width: 100%; }
+    button { cursor: pointer; font-weight: 500; }
+    button:hover:not(:disabled) { background: var(--accent); }
+    button:disabled, fieldset:disabled label { opacity: .55; cursor: default; }
+    button[type='submit'] { background: var(--ink); color: var(--paper); }
+    button[type='submit']:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+    legend { padding: 0; margin-bottom: 4px; }
+    .option { display: flex; align-items: center; min-height: 44px; gap: 8px; cursor: pointer; }
+    .option span { margin: 0; }
+    .option input { margin: 0; }
+    .feedback { color: var(--muted); }
+    .feedback:not(:empty) { margin-top: 8px; }
+    footer .row { flex-wrap: wrap; }
+    #network-address { overflow-wrap: anywhere; }
+    @media (min-width: 600px) { main { padding-inline: 16px; } }
+    @media (max-width: 440px) { form { grid-template-columns: minmax(0, 1fr) 4.5rem; } form button { grid-column: 1 / -1; justify-self: start; } }
+  </style>
 </head>
-<body class="min-h-dvh bg-black font-sans text-white selection:bg-white selection:text-black">
-<main class="isolate mx-auto max-w-4xl p-5 sm:p-8 lg:py-12">
-  <header class="flex items-center justify-between gap-4 border-b border-white/15 pb-5"><a href="/" aria-label="Homepage" class="min-w-0"><h1 class="truncate text-xl font-semibold tracking-tight">MilluBoard</h1></a><div class="flex shrink-0 items-center gap-2"><span id="connection-dot" class="size-2 rounded-full bg-white" aria-hidden="true"></span><span id="connection-text">Online</span></div></header>
-  <section class="py-8"><dl class="grid grid-cols-2 gap-y-8 sm:grid-cols-4"><div><dt>Uptime</dt><dd id="uptime">—</dd></div><div><dt>Free memory</dt><dd id="heap">—</dd></div><div><dt>Connected clients</dt><dd id="clients">—</dd></div><div><dt>LED</dt><dd id="led">—</dd></div></dl></section>
-  <section class="border-t border-white/15 py-8"><h2>Message</h2><p id="message" class="min-h-8 pt-3 font-mono">Loading...</p><form id="message-form" class="grid max-w-xl grid-cols-1 gap-4 pt-4 sm:grid-cols-[1fr_auto_auto] sm:items-end"><label class="min-w-0"><span class="sr-only">Message</span><input id="message-input" name="message" maxlength="80" required placeholder="Write a local message" class="min-w-0 w-full rounded-none border-b border-white/30 bg-transparent py-2.5 text-base sm:py-2 sm:text-sm"></label><label class="w-full sm:w-24"><span class="block pb-1 text-base sm:text-sm">Loops</span><input id="message-loops" name="loops" type="number" min="1" max="5" value="1" required class="w-full rounded-md bg-white/5 px-3 py-2.5 text-base ring-1 ring-white/20 sm:py-2 sm:text-sm"></label><button id="message-button" type="submit" class="rounded-md bg-white px-3 py-2.5 text-base text-black sm:py-2 sm:text-sm">Show message</button></form><p id="form-status" aria-live="polite"></p></section>
-  <section class="border-t border-white/15 py-8"><h2>Onboard LED</h2><p id="led-description">Currently off.</p><button id="led-button" type="button" class="rounded-md px-3 py-2 ring-1 ring-white/30">Toggle LED</button></section>
-  <section class="border-t border-white/15 py-8"><h2>Clock display</h2><div class="grid grid-cols-1 gap-3 pt-4 sm:grid-cols-2 sm:gap-4"><label class="flex min-h-11 items-center justify-between gap-3 text-base sm:min-h-0 sm:text-sm"><span>HH:MM AM/PM</span><input id="ampm-mode" name="clock-mode" value="ampm" type="radio" class="size-5 shrink-0 accent-white sm:size-4"></label><label class="flex min-h-11 items-center justify-between gap-3 text-base sm:min-h-0 sm:text-sm"><span>HH:MM:SS</span><input id="seconds-mode" name="clock-mode" value="seconds" type="radio" class="size-5 shrink-0 accent-white sm:size-4"></label></div></section>
-  <footer class="border-t border-white/15 pt-5"><span id="network-address">milluboard.local</span><button id="refresh-button" type="button" class="float-right">Refresh</button></footer>
+<body>
+<main>
+  <header>
+    <div class="row"><h1>MilluBoard</h1><span id="connection" class="status muted" role="status">Connecting</span></div>
+    <p class="muted">Control the display on your local network.</p>
+  </header>
+  <section aria-label="Board status">
+    <dl>
+      <div><dt>Uptime</dt><dd id="uptime">—</dd></div>
+      <div><dt>Free memory</dt><dd id="heap">—</dd></div>
+      <div><dt>Active clients</dt><dd id="clients">—</dd></div>
+    </dl>
+  </section>
+  <section aria-labelledby="message-heading">
+    <h2 id="message-heading">Display message</h2>
+    <p id="message" class="mono">Waiting for the board…</p>
+    <form id="message-form">
+      <label><span>Message</span><input id="message-input" maxlength="80" placeholder="Up to 80 characters" required></label>
+      <label><span>Loops</span><input id="message-loops" type="number" min="1" max="5" value="1" required></label>
+      <button id="message-button" type="submit">Show message</button>
+    </form>
+    <p id="message-feedback" class="feedback" role="status"></p>
+  </section>
+  <section aria-labelledby="led-heading">
+    <div class="row">
+      <div><h2 id="led-heading">Onboard LED</h2><p id="led-state" class="muted">—</p></div>
+      <button id="led-button" type="button">Toggle LED</button>
+    </div>
+    <p id="led-feedback" class="feedback" role="status"></p>
+  </section>
+  <section aria-label="Clock display">
+    <fieldset id="clock-controls">
+      <legend>Clock format</legend>
+      <label class="option"><input id="ampm-mode" name="clock-mode" value="ampm" type="radio"><span>Hours and minutes (AM/PM)</span></label>
+      <label class="option"><input id="seconds-mode" name="clock-mode" value="seconds" type="radio"><span>Hours, minutes, and seconds</span></label>
+    </fieldset>
+    <p id="clock-feedback" class="feedback" role="status"></p>
+  </section>
+  <footer>
+    <div class="row"><span id="network-address" class="mono">milluboard.local</span><button id="refresh-button" type="button">Refresh</button></div>
+    <p><a href="/docs">API reference</a></p>
+  </footer>
 </main>
 <script>
-const $ = id => document.getElementById(id);
-const formatUptime = ms => { const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
-function connection(ok, detail = '') { $('connection-text').textContent = ok ? 'Online' : `Offline${detail ? `: ${detail}` : ''}`; $('connection-dot').classList.toggle('bg-white', ok); $('connection-dot').classList.toggle('bg-zinc-600', !ok); }
-async function api(path, options = {}) { let token = localStorage.getItem('milluboard-api-token'); if (!token) { token = prompt('MilluBoard API token'); if (!token) throw Error('API token required'); localStorage.setItem('milluboard-api-token', token); } const response = await fetch(path, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } }); if (response.status === 401) { localStorage.removeItem('milluboard-api-token'); throw Error('Invalid API token. Press Refresh and enter it again.'); } return response; }
-let refreshInFlight = false;
-async function refresh() { if (refreshInFlight) return; refreshInFlight = true; const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 5000); try { const response = await api('/api/v1/status', { cache: 'no-store', signal: controller.signal }); if (!response.ok) throw Error(`HTTP ${response.status}`); const s = await response.json(); $('message').textContent = s.message; $('uptime').textContent = formatUptime(s.uptime_ms); $('heap').textContent = Math.round(s.free_heap / 1024) + ' KB'; $('clients').textContent = s.clients; $('led').textContent = s.led ? 'On' : 'Off'; $('led-description').textContent = s.led ? 'Currently on.' : 'Currently off.'; $('seconds-mode').checked = s.clock_seconds; $('ampm-mode').checked = !s.clock_seconds && s.clock_ampm; $('network-address').textContent = s.ip + ' · ' + s.hostname; $('form-status').textContent = ''; connection(true); } catch (e) { $('form-status').textContent = e.message; connection(false, e.message); } finally { clearTimeout(timeout); refreshInFlight = false; } }
-$('refresh-button').addEventListener('click', refresh);
-$('led-button').addEventListener('click', async () => { try { await api('/api/v1/led', { method: 'POST' }); await refresh(); } catch (e) { connection(false, e.message); $('form-status').textContent = e.message; } });
-async function setClockMode(mode) { try { await api('/api/v1/clock/mode', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: mode }); await refresh(); } catch (e) { connection(false, e.message); $('form-status').textContent = e.message; } }
-$('seconds-mode').addEventListener('change', e => { if (e.target.checked) setClockMode('seconds'); });
-$('ampm-mode').addEventListener('change', e => { if (e.target.checked) setClockMode('ampm'); });
-$('message-form').addEventListener('submit', async e => { e.preventDefault(); const button = $('message-button'); button.disabled = true; $('form-status').textContent = 'Sending...'; try { const loops = Math.max(1, Math.min(5, Number($('message-loops').value) || 1)); await api('/api/v1/display/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: $('message-input').value, loops }) }); $('message-input').value = ''; $('form-status').textContent = `Showing ${loops} loop${loops === 1 ? '' : 's'}.`; await refresh(); } catch (e) { $('form-status').textContent = e.message; } finally { button.disabled = false; } });
-refresh(); setInterval(refresh, 10000);
+const byId = id => document.getElementById(id);
+let pending = false;
+let board;
+
+function formatUptime(ms) {
+  const seconds = Math.floor(ms / 1000);
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor(seconds % 86400 / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  return days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes}m` : `${minutes}m ${seconds % 60}s`;
+}
+
+function connection(online) {
+  const status = byId('connection');
+  status.dataset.online = online;
+  const label = online ? 'Online' : 'Offline';
+  if (status.textContent !== label) status.textContent = label;
+}
+
+function renderStatus(status) {
+  board = status;
+  byId('message').textContent = status.message;
+  byId('uptime').textContent = formatUptime(status.uptime_ms);
+  byId('heap').textContent = `${Math.round(status.free_heap / 1024)} KB`;
+  byId('clients').textContent = status.clients;
+  byId('led-state').textContent = status.led ? 'On' : 'Off';
+  byId('seconds-mode').checked = status.clock_seconds;
+  byId('ampm-mode').checked = !status.clock_seconds && status.clock_ampm;
+  byId('network-address').textContent = `${status.hostname} · ${status.ip}`;
+}
+
+async function send(path, options, feedback, onSuccess) {
+  if (pending) {
+    if (feedback) {
+      if (board) renderStatus(board);
+      feedback.textContent = 'Board is busy. Try again in a moment.';
+    }
+    return;
+  }
+  pending = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  if (feedback) feedback.textContent = 'Sending…';
+  try {
+    const response = await fetch(`/api/v1/${path}`, { cache: 'no-store', ...options, signal: controller.signal });
+    connection(true);
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      if (feedback) feedback.textContent = detail.error || `Board returned HTTP ${response.status}.`;
+      if (board) renderStatus(board);
+      return;
+    }
+    renderStatus(await response.json());
+    if (feedback) feedback.textContent = onSuccess();
+  } catch {
+    connection(false);
+    if (board) renderStatus(board);
+    if (feedback) feedback.textContent = 'Could not reach the board. Refresh to check its state.';
+  } finally {
+    clearTimeout(timeout);
+    pending = false;
+  }
+}
+
+const refresh = () => send('status');
+byId('refresh-button').addEventListener('click', refresh);
+byId('led-button').addEventListener('click', () => send('led', { method: 'POST' }, byId('led-feedback'), () => ''));
+byId('clock-controls').addEventListener('change', event => {
+  send('clock/mode', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: event.target.value }, byId('clock-feedback'), () => 'Clock format updated.');
+});
+byId('message-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = byId('message-input');
+  const message = input.value;
+  const loops = byId('message-loops').valueAsNumber;
+  send('display/message', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, loops })
+  }, byId('message-feedback'), () => {
+    if (input.value === message) input.value = '';
+    return `Message sent for ${loops} ${loops === 1 ? 'loop' : 'loops'}.`;
+  });
+});
+refresh();
+setInterval(refresh, 10000);
 </script>
 </body>
 </html>

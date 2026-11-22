@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 
-required_variables = ("WIFI_SSID", "WIFI_PASSWORD", "API_TOKEN")
+config_variables = ("WIFI_SSID", "WIFI_PASSWORD")
 
 
 def load_dotenv(path):
@@ -29,21 +29,16 @@ project_dir = Path(env.subst("$PROJECT_DIR"))
 dotenv_values = load_dotenv(project_dir / ".env")
 wifi_values = {
     name: os.environ.get(name) or dotenv_values.get(name)
-    for name in required_variables
+    for name in config_variables
 }
-missing_variables = [name for name, value in wifi_values.items() if not value]
 
-if missing_variables:
-    missing = ", ".join(missing_variables)
-    raise RuntimeError(
-        f"Missing required environment variable(s): {missing}. "
-        "Set them in the environment or in the Git-ignored project .env file."
-    )
+if bool(wifi_values["WIFI_SSID"]) != bool(wifi_values["WIFI_PASSWORD"]):
+    raise RuntimeError("Set both WIFI_SSID and WIFI_PASSWORD, or omit both to use saved Wi-Fi credentials.")
 
 env.Append(
     CPPDEFINES=[
-        ("WIFI_SSID", env.StringifyMacro(wifi_values["WIFI_SSID"])),
-        ("WIFI_PASSWORD", env.StringifyMacro(wifi_values["WIFI_PASSWORD"])),
-        ("API_TOKEN", env.StringifyMacro(wifi_values["API_TOKEN"])),
+        (name, env.StringifyMacro(value))
+        for name, value in wifi_values.items()
+        if value
     ]
 )

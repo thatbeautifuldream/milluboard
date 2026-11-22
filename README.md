@@ -48,53 +48,48 @@ Wi-Fi
          MAX7219
 ```
 
-The personal device name is **MilluBoard**. A future networking milestone will advertise it over mDNS as `milluboard.local`, making it available at `http://milluboard.local`. Networking is not implemented yet.
+The device advertises itself over mDNS at `http://milluboard.local`.
 
 ## Project status
 
-The current firmware is a standalone ESP32 dashboard. It joins the configured home Wi-Fi, advertises `milluboard.local` over mDNS, and serves a small web UI and JSON API. If the home network is unavailable, it creates a fallback access point named **MilluBoard**. Display support is planned but not yet implemented.
+The ESP32 serves the dashboard and JSON API and drives the MAX7219 display. If the home network is unavailable, it creates a fallback access point named **MilluBoard**.
 
 ### Try it
 
-1. Create a local `.env` file (already ignored by Git):
+1. To configure new Wi-Fi credentials, create a local `.env` file (already ignored by Git). Omit both settings to reuse Wi-Fi credentials saved on the ESP32:
 
    ```sh
    WIFI_SSID=your-network-name
    WIFI_PASSWORD=your-network-password
-   API_TOKEN=use-a-long-random-token-here
    ```
 
-2. Upload the first firmware over USB:
+2. Upload the firmware and dashboard over USB. On macOS, pass the board’s serial port with `--port`:
 
    ```sh
    ./scripts/flash.py usb
    ```
 
-   USB is only required for bootstrap or recovery. After this firmware is running on the board, use OTA flashing:
-
-   ```sh
-   ./scripts/flash.py ota
-   ```
+   All firmware and dashboard updates require a USB connection.
 
 3. From any device on the same home network, open `http://milluboard.local`.
 
-Shell environment variables with the same names override `.env`, which is useful for CI or temporary networks. The build stops with an error if any required value is missing. Credentials are compiled into the firmware but are never stored in tracked project files.
+Shell environment variables override `.env`. When supplied, Wi-Fi credentials are compiled into the firmware but never stored in tracked files.
 
-If the ESP32 cannot join the configured network within 15 seconds, join its **MilluBoard** fallback network using password `milluboard`, then open `http://192.168.4.1`. Use `./scripts/flash.py ota --host 192.168.4.1` to flash OTA while connected to the fallback network.
+If the ESP32 cannot join the configured network within 15 seconds, join its **MilluBoard** fallback network using password `milluboard`, then open `http://milluboard.local` or `http://192.168.4.1`.
 
-The dashboard reports live chip status, counts unique dashboard clients active within the last 30 seconds, stores a temporary message, and toggles the common GPIO 2 onboard LED. API endpoints require a bearer token. Interactive Scalar documentation is available at `http://milluboard.local/docs`, with the OpenAPI document at `/openapi.json`.
+The dashboard reports live chip status, counts recent clients, displays temporary messages, and controls the onboard LED and clock format. The dashboard and API require no login: use the board on a trusted network and do not forward its HTTP port to the internet. Interactive API documentation is at `/docs`, with the OpenAPI document at `/openapi.json`.
 
 ```text
 GET  /api/v1/status
 POST /api/v1/display/message   (text/plain body, 1-80 characters)
 POST /api/v1/led
+POST /api/v1/clock/mode        (text/plain body: ampm or seconds)
 ```
 
-Send the token with every API request:
+Read status from the local network:
 
 ```sh
-curl -H "Authorization: Bearer $API_TOKEN" \
-  http://milluboard.local/api/v1/status
+curl http://milluboard.local/api/v1/status
 ```
 
 ## Hardware

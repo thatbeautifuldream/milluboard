@@ -7,7 +7,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -85,12 +84,8 @@ def main() -> int:
   write_shell_config(shell_config, config)
   maybe_rescan_shell()
 
-  env_paths = [plugin_dir / "../.env", plugin_dir / "config.env", Path.home() / ".config/omarchy/milluboard-notifications.env"]
-  has_token = any(path.resolve().exists() and "API_TOKEN=" in path.resolve().read_text(encoding="utf-8", errors="ignore") for path in env_paths)
   print(f"Installed {PLUGIN_NAME} as {target}")
   print(f"Enabled {PLUGIN_ID} in {shell_config}")
-  if not has_token:
-    print("Token not found. Set MILLUBOARD_API_TOKEN or API_TOKEN in repo .env, omarchy-plugin/config.env, or ~/.config/omarchy/milluboard-notifications.env", file=sys.stderr)
   return 0
 
 
