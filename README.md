@@ -2,12 +2,12 @@
 
 > A tiny self-hosted display for your home.
 
-<img width="1036" height="696" alt="image" src="https://github.com/user-attachments/assets/7fd983f0-c86e-4a47-b152-4608f0f8906b" />
-
-<img width="960" height="1280" alt="WhatsApp Image 2026-08-22 at 12 18 28 AM" src="https://github.com/user-attachments/assets/7832ebaa-e9bc-4462-9bca-5aefaaf790c4" />
-
-
 Homeboard (MilluBoard) runs a clock and scrolling status display on an ESP32 and a MAX7219 LED matrix. The ESP32 serves the dashboard and JSON API directly over Wi-Fi; no separate server is required.
+
+<p>
+  <img width="73%" alt="MilluBoard desktop dashboard in light mode" src="docs/images/dashboard-desktop.png" />
+  <img width="24%" alt="MilluBoard mobile dashboard in dark mode" src="docs/images/dashboard-mobile.png" />
+</p>
 
 Possible messages include:
 
@@ -31,7 +31,9 @@ Browser / API / Scripts
     MAX7219 Display
 ```
 
-The dashboard follows your system's light or dark theme, reports live board status and recent clients, and lets you send temporary messages, toggle the onboard LED, and switch between AM/PM and seconds on the clock.
+The dashboard follows your system's light or dark theme, reports live board status and recent clients, and lets you send temporary messages and toggle the onboard LED. The clock shows hours and minutes with AM/PM.
+
+After 30 seconds of clock time, the board automatically shows Bangalore’s temperature for five seconds, then slides back to the clock. Tap **Show weather** for an immediate reading. The board refreshes the temperature from [Open-Meteo](https://open-meteo.com/) every 15 minutes.
 
 ## Setup
 
@@ -67,6 +69,8 @@ Shell environment variables override `.env`. Supplied Wi-Fi credentials are comp
 
 The dashboard and API require **no login or API token**. Anyone who can reach the board can control it. Keep it on a trusted network and do not forward its HTTP port to the internet.
 
+To share the board’s home Wi-Fi password with a guest, open the dashboard on a device already on your home network and select **Show password**. Select **Hide password** to clear it from the page. Anyone who can reach the dashboard while the board is on home Wi-Fi can reveal the password over HTTP. The board’s fallback hotspot blocks password requests.
+
 ## HTTP API
 
 Interactive API documentation is at `/docs`; the OpenAPI document is at `/openapi.json`.
@@ -76,9 +80,7 @@ Interactive API documentation is at `/docs`; the OpenAPI document is at `/openap
 | `GET` | `/api/v1/status` | Read board status. |
 | `POST` | `/api/v1/display/message` | Scroll a temporary message: `text/plain` plays once, or send JSON with `message` and `loops` (1–5). Message length: 1–80 bytes. |
 | `POST` | `/api/v1/led` | Toggle the onboard LED. |
-| `POST` | `/api/v1/clock/mode` | Select `ampm` or `seconds`. |
-| `POST` | `/api/v1/clock/seconds` | Enable or disable seconds with `true` or `false`. |
-| `POST` | `/api/v1/clock/ampm` | Enable or disable the AM/PM label with `true` or `false`. |
+| `POST` | `/api/v1/display/weather` | Show Bangalore weather once, then return to the clock. |
 
 Read status or send a message from the local network:
 
@@ -94,6 +96,8 @@ curl -H 'Content-Type: application/json' \
 The optional Omarchy plugin forwards desktop notifications to the board. Set `MILLUBOARD_URL=http://milluboard.local` in `~/.config/omarchy/milluboard-notifications.env` (or use the board's current HTTP IP address), then run `./omarchy-plugin/install`. No API token is needed. Enable this only if you're comfortable showing notifications on the physical display.
 
 ## Hardware
+
+<img width="360" alt="ESP32 connected to the LED matrix clock" src="https://github.com/user-attachments/assets/7832ebaa-e9bc-4462-9bca-5aefaaf790c4" />
 
 - ESP32 development board
 - MAX7219 4-in-1 32×8 LED matrix
