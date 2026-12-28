@@ -1,8 +1,8 @@
-# Homeboard
+# MilluBoard
 
 > A tiny self-hosted display for your home.
 
-Homeboard (MilluBoard) runs a clock and scrolling status display on an ESP32 and a MAX7219 LED matrix. The ESP32 serves the dashboard and JSON API directly over Wi-Fi; no separate server is required.
+MilluBoard runs a clock and scrolling status display on an ESP32 and a MAX7219 LED matrix. The ESP32 serves the dashboard and JSON API directly over Wi-Fi; no separate server is required.
 
 <p>
   <img width="73%" alt="MilluBoard desktop dashboard in light mode" src="docs/images/dashboard-desktop.png" />
