@@ -54,6 +54,11 @@
       --pad: clamp(20px, 3vw, 32px);
     }
     * { box-sizing: border-box; }
+    *,
+    *::before,
+    *::after {
+      corner-shape: squircle;
+    }
     body {
       margin: 0;
       background: var(--paper);
@@ -70,7 +75,7 @@
     h2, dt { font-size: 17px; font-weight: 550; letter-spacing: -.015em; }
     .row, header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     header { margin-bottom: 28px; }
-    #connection { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+    #connection { display: flex; align-items: center; gap: 8px; inline-size: 7rem; font-weight: 500; }
     #connection::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
     #connection[data-online=true]::before { background: #11af74; }
     #connection[data-online=false]::before { background: #ed4535; }
@@ -93,16 +98,43 @@
     .weather { background: #ffdc64; color: #211a0b; }
     .temperature { display: flex; align-items: center; justify-content: space-between; }
     #temperature { font-size: 7.2cqi; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
-    .sun { width: 7.5cqi; aspect-ratio: 1; border-radius: 50%; background: #ff6927; mask: radial-gradient(circle closest-side, black 65%, transparent 66% 74%, black 75%) intersect, repeating-conic-gradient(black 0deg 11deg, transparent 11deg 24deg) add, radial-gradient(circle closest-side, black 65%, transparent 66%); }
-    .sun.night { background: #332452; mask: radial-gradient(circle at 70% 27%, transparent 44%, black 45%); }
+    .weather-art { display: block; flex: none; width: 7.5cqi; height: auto; }
+    .weather-art .stars, .weather[data-night] .sun { visibility: hidden; }
+    .weather[data-night] .stars { visibility: visible; }
+    .quote-art { display: block; width: 40px; height: 32px; flex: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      .weather-art, .quote-art { transition: transform 180ms ease-out; }
+      .weather:has(button:focus-visible) .weather-art,
+      .quote:has(button:focus-visible) .quote-art { transform: translateY(-2px); }
+      @media (hover: hover) {
+        .weather:has(button:hover) .weather-art,
+        .quote:has(button:hover) .quote-art { transform: translateY(-2px); }
+      }
+      .weather:has(button:active) .weather-art,
+      .quote:has(button:active) .quote-art { transform: translateY(1px); }
+    }
     button, input { font: inherit; color: inherit; }
     button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 0; min-height: 44px; padding: 10px 19px; border-radius: 99px; cursor: pointer; font-weight: 530; background: var(--ink); color: var(--paper); }
     ui-button, ui-input { display: contents; }
+    #weather, #show-quote, #message-button { min-inline-size: 10rem; white-space: nowrap; }
     .weather button { background: #211a0b; color: #fff; align-self: start; }
-    .feedback { font-size: 15px; }
-    .feedback:empty { display: none; }
-    .error { color: var(--danger); }
-    .weather .error, .led .error { color: #792111; }
+    #feedback {
+      position: fixed;
+      z-index: 2;
+      inset-inline: 16px;
+      inset-block-end: max(16px, env(safe-area-inset-bottom));
+      inline-size: fit-content;
+      max-inline-size: min(28rem, calc(100% - 32px));
+      margin-inline: auto;
+      padding: 12px 18px;
+      border: 1px solid var(--rule);
+      border-radius: 16px;
+      background: var(--paper);
+      overflow-wrap: anywhere;
+      pointer-events: none;
+    }
+    #feedback:empty { opacity: 0; }
+    #feedback.error { color: var(--danger); }
     button:disabled, [data-disabled] { cursor: default; opacity: .6; }
     :focus-visible { outline: 3px solid #3275ea; outline-offset: 3px; }
     @media (hover:hover) {
@@ -119,7 +151,7 @@
     ui-segmented-control-item { display: grid; place-items: center; border-radius: 50%; width: 38px; height: 38px; cursor: pointer; font-weight: 520; }
     ui-segmented-control-item[data-checked] { background: var(--ink); color: var(--paper); }
     .last, footer, .network p { color: var(--muted); overflow-wrap: anywhere; }
-    .last { font-size: 15px; }
+    .last { font-size: 16px; block-size: 2lh; overflow: auto; }
     .led { background: #d7ccff; color: #201936; }
     ui-switch { display: block; width: 106px; height: 60px; padding: 6px; background: #6d6388; border-radius: 60px; cursor: pointer; }
     ui-switch-thumb { display: block; width: 48px; height: 48px; border-radius: 50%; background: white; }
@@ -130,12 +162,15 @@
     dl { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; grid-column: 1 / -1; }
     dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
     dd { font-size: clamp(26px,4.3cqi,44px); line-height: 1; font-weight: 570; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+    .quote { grid-column: 1 / -1; background: light-dark(#d9eddd, #23392d); }
+    .quote button { align-self: start; }
+    #daily-quote { font-size: clamp(24px, 4cqi, 38px); line-height: 1.15; min-block-size: 2lh; text-wrap: pretty; }
     .network { grid-column: 1 / -1; }
-    .network .row { flex-wrap: wrap; }
-    .network .row > div { min-width: 0; }
+    .network .row > div { flex: 1; min-width: 0; }
     .network p { margin-top: 4px; }
+    .network-details > p { block-size: 2lh; overflow: auto; }
     #wifi-password { white-space: break-spaces; color: var(--ink); }
-    .network button { background: var(--paper); color: var(--ink); }
+    .network button { min-inline-size: 10rem; background: var(--paper); color: var(--ink); }
     footer { margin-top: 14px; }
     footer button, a { font-weight: 470; background: transparent; padding: 10px 4px; color: inherit; text-decoration: none; }
     @container (max-width: 780px) {
@@ -146,7 +181,7 @@
       .dial { width: 21cqi; }
       .composer { grid-row: 3; }
       #temperature { font-size: 10cqi; }
-      .sun { width: 11cqi; }
+      .weather-art { width: 11cqi; }
       .tile { --pad: 20px; border-radius: 22px; }
     }
     @container (max-width: 530px) {
@@ -155,8 +190,8 @@
       .tile { --pad: 16px; gap: 16px; }
       .clock { min-height: 185px; }
       h2, dt { font-size: 16px; }
-      .weather button { width: 100%; font-size: 15px; padding: 8px 4px; }
-      .sun { width: 9cqi; }
+      #weather { width: 100%; min-inline-size: 0; font-size: 15px; padding: 8px 2px; }
+      .weather-art { width: 9cqi; }
       #temperature { font-size: 12cqi; }
       .led .row { flex-direction: column-reverse; align-items: start; }
       #led-state { font-size: 20px; }
@@ -166,6 +201,8 @@
       #message-button { width: 100%; }
       dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
       dl .tile:first-child { grid-column: span 2; flex-direction: row; align-items: center; }
+      #daily-quote { min-block-size: 3lh; }
+      .network .row { display: grid; grid-template-columns: minmax(0, 1fr); }
       .network button { width: 100%; }
     }
   </style>
@@ -180,16 +217,43 @@
     <section class="tile wide clock" aria-label="Bangalore clock">
       <h2 id="date">Bangalore</h2>
       <div class="clock-body">
-        <div><time id="time"></time><span id="period"></span></div>
+        <div><time id="time">–:––</time><span id="period">–</span></div>
         <div class="dial" aria-hidden="true"><i></i></div>
       </div>
       <p>India Standard Time</p>
     </section>
     <section class="tile weather">
       <h2>Bangalore</h2>
-      <div class="temperature"><p id="temperature">—</p><div class="sun" aria-hidden="true"></div></div>
+      <div class="temperature">
+        <p id="temperature">—</p>
+        <svg class="weather-art" viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="weather-enamel" x2=".8" y2="1">
+              <stop stop-color="#ffe397"/>
+              <stop offset=".55" stop-color="#ffad4b"/>
+              <stop offset="1" stop-color="#ef752f"/>
+            </linearGradient>
+            <linearGradient id="night-enamel" x2=".85" y2="1">
+              <stop stop-color="#8060b5"/>
+              <stop offset="1" stop-color="#3a245f"/>
+            </linearGradient>
+          </defs>
+          <g class="sun">
+            <path d="M40 7v7m0 52v7M7 40h7m52 0h7M17 17l5 5m36 36 5 5M63 17l-5 5M22 58l-5 5" fill="none" stroke="#a44722" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="41" cy="43" r="21" fill="#b95b29" opacity=".25"/>
+            <circle cx="40" cy="40" r="20" fill="url(#weather-enamel)" stroke="#ab4d23" stroke-width="2"/>
+            <path d="M27 38a14 14 0 0 1 11-11" fill="none" stroke="#fff4cf" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+          <g class="stars">
+            <path d="M33 18Q37 36 54 39Q37 43 33 60Q30 43 13 39Q30 36 33 18Z" fill="#4a2d75" opacity=".22" transform="translate(2 3)"/>
+            <path d="M33 18Q37 36 54 39Q37 43 33 60Q30 43 13 39Q30 36 33 18Z" fill="url(#night-enamel)" stroke="#3a245f" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M33 26Q30 35 22 38" fill="none" stroke="#c6adee" stroke-width="2" stroke-linecap="round"/>
+            <path d="M59 9Q61 18 70 20Q61 22 59 31Q57 22 48 20Q57 18 59 9Z" fill="#64428e"/>
+            <path d="M59 48Q61 57 69 59Q61 61 59 70Q57 61 49 59Q57 57 59 48Z" fill="#885cac"/>
+          </g>
+        </svg>
+      </div>
       <ui-button><button id="weather" type="button">Show weather</button></ui-button>
-      <p id="weather-feedback" class="feedback" role="status"></p>
     </section>
     <form class="tile wide composer" id="message-form">
       <h2><label for="message-input">Display message</label></h2>
@@ -209,8 +273,7 @@
         </div>
         <ui-button><button id="message-button" type="submit">Show message</button></ui-button>
       </div>
-      <p class="last">Last message · <span id="message">—</span></p>
-      <p id="message-feedback" class="feedback" role="status"></p>
+      <p class="last" tabindex="0">Last message · <span id="message">—</span></p>
     </form>
     <section class="tile led">
       <h2 id="led-heading">Onboard LED</h2>
@@ -218,7 +281,25 @@
         <p id="led-state">—</p>
         <ui-switch id="led-button" aria-label="Onboard LED" disabled><ui-switch-thumb></ui-switch-thumb></ui-switch>
       </div>
-      <p id="led-feedback" class="feedback" role="status"></p>
+    </section>
+    <section class="tile quote">
+      <div class="row">
+        <h2>Quote of the day</h2>
+        <svg class="quote-art" viewBox="0 0 80 64" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="book-paper" x2=".7" y2="1">
+              <stop stop-color="#fffdf4"/>
+              <stop offset="1" stop-color="#e6e3cf"/>
+            </linearGradient>
+          </defs>
+          <path d="M8 16Q26 12 40 21Q54 12 72 16V50Q54 46 40 55Q26 46 8 50Z" fill="#497a65" stroke="#315a49" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M11 12Q28 7 40 17Q52 7 69 12V45Q53 42 40 50Q27 42 11 45Z" fill="url(#book-paper)" stroke="#a9ac94" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M40 18v31M18 22q8-1 15 3m-15 5q8-1 15 3m14-8q7-4 15-3m-15 11q7-4 15-3" fill="none" stroke="#969d8c" stroke-width="2" stroke-linecap="round"/>
+          <path d="M52 13q3-2 7-2v21l-3-2-4 4Z" fill="#be6148"/>
+        </svg>
+      </div>
+      <p id="daily-quote">—</p>
+      <ui-button><button id="show-quote" type="button">Show quote</button></ui-button>
     </section>
     <dl>
       <div class="tile"><dt>Uptime</dt><dd id="uptime">—</dd></div>
@@ -227,11 +308,13 @@
     </dl>
     <section class="tile network">
       <div class="row">
-        <div><h2>Wi-Fi</h2><p id="network-address">milluboard.local</p></div>
+        <div class="network-details">
+          <h2>Wi-Fi</h2>
+          <p id="network-address">milluboard.local</p>
+          <p id="wifi-password" tabindex="0" data-agent-hidden hidden></p>
+        </div>
         <ui-button data-agent-hidden><button id="wifi-button" type="button" aria-controls="wifi-password" aria-expanded="false">Show password</button></ui-button>
       </div>
-      <p id="wifi-password" data-agent-hidden hidden></p>
-      <p id="wifi-feedback" class="feedback" role="status"></p>
     </section>
   </div>
   <footer>
@@ -239,6 +322,7 @@
     <ui-button><button id="refresh-button" type="button">Refresh</button></ui-button>
   </footer>
 </main>
+<p id="feedback" role="status"></p>
 <script type="module">
 const zone = 'Asia/Kolkata';
 const dateFormat = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric' });
@@ -246,7 +330,7 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-d
 function updateTime() {
   const now = new Date();
   const [hour, minute] = timeFormat.format(now).split(':').map(Number);
-  document.querySelector('.sun').classList.toggle('night', hour < 6 || hour >= 18);
+  document.querySelector('.weather').toggleAttribute('data-night', hour < 6 || hour >= 18);
   byId('date').textContent = dateFormat.format(now);
   byId('time').textContent = (hour % 12 || 12) + ':' + String(minute).padStart(2, '0');
   byId('period').textContent = hour < 12 ? 'AM' : 'PM';
@@ -257,7 +341,8 @@ function updateTime() {
 }
 const byId = id => document.getElementById(id);
 let pending = false;
-let board;
+let statusRequest;
+let feedbackTimer;
 
 function formatUptime(ms) {
   const seconds = Math.floor(ms / 1000);
@@ -275,73 +360,111 @@ function connection(online) {
   if (status.textContent !== label) status.textContent = label;
 }
 
+function renderLed(enabled) {
+  byId('led-state').textContent = enabled ? 'On' : 'Off';
+  byId('led-button').checked = enabled;
+}
+
 function renderStatus(status) {
-  board = status;
   byId('message').textContent = status.message;
+  byId('daily-quote').textContent = status.daily_quote ?? '—';
   byId('uptime').textContent = formatUptime(status.uptime_ms);
   byId('heap').textContent = `${Math.round(status.free_heap / 1024)} KB`;
   byId('clients').textContent = status.clients;
   byId('temperature').textContent = Number.isFinite(status.temperature_c) ? status.temperature_c + '°C' : '—';
-  byId('led-state').textContent = status.led ? 'On' : 'Off';
-  byId('led-button').checked = status.led;
+  renderLed(status.led);
   byId('led-button').disabled = false;
   byId('network-address').textContent = `${status.hostname} · ${status.ip}`;
 }
 
-function setFeedback(feedback, message, isError = false) {
+function setFeedback(message, isError = false, hideAfter = 0) {
+  const feedback = byId('feedback');
+  clearTimeout(feedbackTimer);
   feedback.classList.toggle('error', isError);
   feedback.textContent = message;
+  if (hideAfter) feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, hideAfter);
 }
 
-async function send(path, options, feedback, onSuccess) {
+function startAction() {
   if (pending) {
-    if (feedback) {
-      if (board) renderStatus(board);
-      setFeedback(feedback, 'Board busy. Try again.', true);
-    }
-    return;
+    setFeedback('Board busy. Try again.', true, 5000);
+    return false;
   }
   pending = true;
+  statusRequest?.abort();
+  statusRequest = undefined;
+  return true;
+}
+
+async function refresh() {
+  if (pending || statusRequest) return;
+  const controller = new AbortController();
+  statusRequest = controller;
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch('/api/v1/status', { cache: 'no-store', signal: controller.signal });
+    if (!response.ok) throw new Error();
+    const status = await response.json();
+    if (statusRequest !== controller) return;
+    renderStatus(status);
+    connection(true);
+  } catch {
+    if (statusRequest === controller) connection(false);
+  } finally {
+    clearTimeout(timeout);
+    if (statusRequest === controller) statusRequest = undefined;
+  }
+}
+
+async function sendAction(path, { body, optimistic, start, success }) {
+  if (!startAction()) return;
+  const rollback = optimistic?.();
+  setFeedback(start);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
-  if (feedback) setFeedback(feedback, 'Sending…');
+  const options = { method: 'POST' };
+  if (body) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(body);
+  }
   try {
     const response = await fetch(`/api/v1/${path}`, { cache: 'no-store', ...options, signal: controller.signal });
     connection(true);
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
-      if (feedback) setFeedback(feedback, detail.error || 'Action failed. Try again.', true);
-      if (board) renderStatus(board);
+      rollback?.();
+      setFeedback(detail.error || 'Action failed. Try again.', true, 8000);
       return;
     }
     renderStatus(await response.json());
-    if (feedback) setFeedback(feedback, onSuccess());
+    setFeedback(success, false, 3500);
   } catch {
-    if (board) renderStatus(board);
+    rollback?.();
     connection(false);
-    if (feedback) setFeedback(feedback, 'Can’t reach the board. Try again.', true);
+    setFeedback('Can’t reach the board. Try again.', true, 8000);
   } finally {
     clearTimeout(timeout);
     pending = false;
   }
 }
 
-const refresh = () => send('status');
 byId('refresh-button').addEventListener('click', refresh);
 const wifiButton = byId('wifi-button');
 wifiButton.addEventListener('click', async () => {
   const password = byId('wifi-password');
-  const feedback = byId('wifi-feedback');
+  const address = byId('network-address');
   if (!password.hidden) {
     password.hidden = true;
     password.textContent = '';
+    address.hidden = false;
     wifiButton.setAttribute('aria-expanded', 'false');
     wifiButton.textContent = 'Show password';
     return;
   }
 
+  if (!startAction()) return;
   wifiButton.disabled = true;
-  setFeedback(feedback, 'Loading…');
+  setFeedback('Loading…');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
@@ -349,38 +472,64 @@ wifiButton.addEventListener('click', async () => {
     if (!response.headers.get('Content-Type')?.startsWith('text/plain')) throw new Error();
     const text = await response.text();
     if (!response.ok) {
-      setFeedback(feedback, text, true);
+      setFeedback(text, true, 8000);
       return;
     }
     password.textContent = text;
+    address.hidden = true;
     password.hidden = false;
     wifiButton.setAttribute('aria-expanded', 'true');
     wifiButton.textContent = 'Hide password';
-    setFeedback(feedback, '');
+    setFeedback('');
   } catch {
-    setFeedback(feedback, 'Can’t load password. Try again.', true);
+    setFeedback('Can’t load password. Try again.', true, 8000);
   } finally {
     clearTimeout(timeout);
+    pending = false;
     wifiButton.disabled = false;
   }
 });
+byId('show-quote').addEventListener('click', () => {
+  sendAction('display/quote', { start: 'Showing quote…', success: 'Quote sent.' });
+});
 byId('weather').addEventListener('click', () => {
-  send('display/weather', { method: 'POST' }, byId('weather-feedback'), () => '');
+  sendAction('display/weather', { start: 'Showing weather…', success: 'Weather sent.' });
 });
 byId('led-button').addEventListener('checkedchange', event => {
-  event.preventDefault();
-  send('led', { method: 'POST' }, byId('led-feedback'), () => '');
+  if (pending) {
+    event.preventDefault();
+    return;
+  }
+  const enabled = event.detail.value;
+  const previous = byId('led-button').checked;
+  sendAction('led', {
+    start: enabled ? 'Turning LED on…' : 'Turning LED off…',
+    success: 'LED updated.',
+    optimistic() {
+      byId('led-state').textContent = enabled ? 'On' : 'Off';
+      return () => renderLed(previous);
+    },
+  });
 });
 byId('message-form').addEventListener('submit', event => {
   event.preventDefault();
   const input = byId('message-input');
   const message = input.value;
   const loops = Number(byId('message-loops').value);
-  send('display/message', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, loops })
-  }, byId('message-feedback'), () => {
-    if (input.value === message) byId('message-field').value = '';
-    return 'Message sent.';
+  sendAction('display/message', {
+    body: { message, loops },
+    start: 'Showing message…',
+    success: 'Message sent.',
+    optimistic() {
+      const preview = byId('message');
+      const previous = preview.textContent;
+      preview.textContent = message;
+      byId('message-field').value = '';
+      return () => {
+        preview.textContent = previous;
+        if (!input.value) byId('message-field').value = message;
+      };
+    },
   });
 });
 updateTime();

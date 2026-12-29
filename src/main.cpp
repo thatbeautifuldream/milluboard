@@ -9,6 +9,8 @@
 #include <atomic>
 #include <time.h>
 
+#include "daily_quotes.h"
+
 namespace {
 constexpr char kDeviceName[] = "MilluBoard";
 constexpr char kHostName[] = "milluboard";
@@ -24,6 +26,9 @@ constexpr uint32_t kClockDurationMs = 30000;
 constexpr uint16_t kWeatherDurationMs = 5000;
 constexpr uint32_t kWeatherRefreshMs = 15 * 60 * 1000;
 constexpr uint32_t kWeatherRetryMs = 60 * 1000;
+constexpr long kIndiaUtcOffsetSeconds = 19800;
+constexpr long kSecondsPerDay = 86400;
+constexpr long kFirstQuoteDay = 20816;  // 29 December 2026
 constexpr int kNoTemperature = -999;
 constexpr char kWeatherUrl[] =
     "https://api.open-meteo.com/v1/forecast?latitude=12.97&longitude=77.59&current=temperature_2m";
@@ -70,7 +75,8 @@ IPAddress networkServicesIp;
 uint32_t messageDisplayUntil = 0;
 uint8_t messageLoopsRemaining = 0;
 bool bootBannerPending = true;
-bool weatherShowing = false;
+enum class Slide { Clock, Weather, Quote };
+Slide slide = Slide::Clock;
 uint32_t clockStartedAt = 0;
 std::atomic<int> bangaloreTemperature{kNoTemperature};
 MD_Parola matrix(MD_MAX72XX::FC16_HW, kMatrixDataPin, kMatrixClockPin,
@@ -89,7 +95,7 @@ void showBoardMessage() {
 }
 
 void startBoardMessage(uint8_t loops) {
-  weatherShowing = false;
+  slide = Slide::Clock;
   messageLoopsRemaining = loops;
   messageDisplayUntil = millis() + kMessageDisplayDurationMs;
   showBoardMessage();
@@ -141,7 +147,7 @@ void refreshBangaloreWeather(void *) {
 void showWeather(int temperature) {
   char text[12];
   snprintf(text, sizeof(text), "%d^C%sBLR", temperature, temperature < 0 ? " " : "  ");
-  weatherShowing = true;
+  slide = Slide::Weather;
   matrix.setFont(0, compactDisplayFont);
   displayTextBuffer = text;
   matrix.displayText(displayTextBuffer.c_str(), PA_CENTER, 35, kWeatherDurationMs,
@@ -162,14 +168,37 @@ void showClock(textEffect_t entrance = PA_PRINT) {
   matrix.displayText(displayTextBuffer.c_str(), PA_CENTER, 35, 0, entrance, PA_NO_EFFECT);
 }
 
+const char *dailyQuote() {
+  const time_t now = time(nullptr);
+  if (now < 1451606400) return nullptr;  // Wait for the clock to sync.
+  constexpr long quoteCount = sizeof(kDailyQuotes) / sizeof(kDailyQuotes[0]);
+  const long day = (now + kIndiaUtcOffsetSeconds) / kSecondsPerDay - kFirstQuoteDay;
+  const long index = (day % quoteCount + quoteCount) % quoteCount;
+  return kDailyQuotes[index];
+}
+
+void showQuote(const char *quote) {
+  slide = Slide::Quote;
+  matrix.setFont(0, nullptr);
+  displayTextBuffer = quote;
+  matrix.displayText(displayTextBuffer.c_str(), PA_CENTER, 55, 0,
+                     PA_SCROLL_LEFT, PA_SCROLL_LEFT);
+}
+
 void updateDisplayContent() {
-  if (messageLoopsRemaining > 0 || weatherShowing || !matrix.getZoneStatus(0)) return;
+  if (messageLoopsRemaining > 0 || slide != Slide::Clock || !matrix.getZoneStatus(0)) return;
   if (messageDisplayUntil != 0 && millis() < messageDisplayUntil) return;
   if (messageDisplayUntil != 0) clockStartedAt = millis();
-  const int temperature = bangaloreTemperature.load();
-  if (temperature != kNoTemperature && millis() - clockStartedAt >= kClockDurationMs) {
-    showWeather(temperature);
-    return;
+  if (millis() - clockStartedAt >= kClockDurationMs) {
+    const int temperature = bangaloreTemperature.load();
+    if (temperature != kNoTemperature) {
+      showWeather(temperature);
+      return;
+    }
+    if (const char *quote = dailyQuote()) {
+      showQuote(quote);
+      return;
+    }
   }
   showClock();
 }
@@ -196,7 +225,7 @@ bool parseMessageRequest(String &message, uint8_t &loops) {
   return message.length() >= 1 && message.length() <= 80 && loops >= 1 && loops <= kMaxMessageLoops;
 }
 
-const char kOpenApi[] PROGMEM = R"JSON({"openapi":"3.0.3","info":{"title":"MilluBoard API","version":"1.0.0","description":"Open HTTP API for a trusted local network."},"servers":[{"url":"/"}],"paths":{"/api/v1/status":{"get":{"summary":"Get device status","responses":{"200":{"description":"Current status"}}}},"/api/v1/display/message":{"post":{"summary":"Show a temporary display message","requestBody":{"required":true,"content":{"text/plain":{"schema":{"type":"string","minLength":1,"maxLength":80}},"application/json":{"schema":{"type":"object","required":["message"],"properties":{"message":{"type":"string","minLength":1,"maxLength":80},"loops":{"type":"integer","minimum":1,"maximum":5}}}}}},"responses":{"200":{"description":"Updated status"},"400":{"description":"Invalid message"}}}},"/api/v1/led":{"post":{"summary":"Toggle the onboard LED","responses":{"200":{"description":"Updated status"}}}},"/api/v1/display/weather":{"post":{"summary":"Show Bangalore weather once and return to the clock","responses":{"200":{"description":"Updated status"},"409":{"description":"Message playing"},"503":{"description":"Weather unavailable"}}}}}})JSON";
+const char kOpenApi[] PROGMEM = R"JSON({"openapi":"3.0.3","info":{"title":"MilluBoard API","version":"1.0.0","description":"Open HTTP API for a trusted local network."},"servers":[{"url":"/"}],"paths":{"/api/v1/status":{"get":{"summary":"Get device status","responses":{"200":{"description":"Current status"}}}},"/api/v1/display/message":{"post":{"summary":"Show a temporary display message","requestBody":{"required":true,"content":{"text/plain":{"schema":{"type":"string","minLength":1,"maxLength":80}},"application/json":{"schema":{"type":"object","required":["message"],"properties":{"message":{"type":"string","minLength":1,"maxLength":80},"loops":{"type":"integer","minimum":1,"maximum":5}}}}}},"responses":{"200":{"description":"Updated status"},"400":{"description":"Invalid message"}}}},"/api/v1/led":{"post":{"summary":"Toggle the onboard LED","responses":{"200":{"description":"Updated status"}}}},"/api/v1/display/weather":{"post":{"summary":"Show Bangalore weather, then the daily quote","responses":{"200":{"description":"Updated status"},"409":{"description":"Message playing"},"503":{"description":"Weather unavailable"}}}},"/api/v1/display/quote":{"post":{"summary":"Show the daily quote once","responses":{"200":{"description":"Updated status"},"409":{"description":"Message playing"},"503":{"description":"Clock not synchronized"}}}}}})JSON";
 const char kDocsPage[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8"><title>MilluBoard API Docs</title></head><body><script id="api-reference" data-url="/openapi.json"></script><script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script></body></html>)HTML";
 
 bool validTextBody(String &value) {
@@ -256,7 +285,14 @@ void sendJsonStatus() {
   const int temperature = bangaloreTemperature.load();
   json += F(",\"temperature_c\":");
   json += temperature == kNoTemperature ? String("null") : String(temperature);
-  json += F(",\"weather_showing\":"); json += weatherShowing ? F("true") : F("false");
+  json += F(",\"weather_showing\":"); json += slide == Slide::Weather ? F("true") : F("false");
+  json += F(",\"quote_showing\":"); json += slide == Slide::Quote ? F("true") : F("false");
+  json += F(",\"daily_quote\":");
+  if (const char *quote = dailyQuote()) {
+    json += '"'; json += quote; json += '"';
+  } else {
+    json += F("null");
+  }
   json += F(",\"message_loops\":"); json += messageLoopsRemaining;
   json += '}';
   server.send(200, "application/json", json);
@@ -287,7 +323,20 @@ void configureRoutes() {
       server.send(409, "application/json", "{\"error\":\"Wait for the message to finish.\"}");
       return;
     }
-    if (!weatherShowing) showWeather(temperature);
+    if (slide != Slide::Weather) showWeather(temperature);
+    sendJsonStatus();
+  });
+  server.on("/api/v1/display/quote", HTTP_POST, [] {
+    const char *quote = dailyQuote();
+    if (!quote) {
+      server.send(503, "application/json", "{\"error\":\"Waiting for the board clock to sync.\"}");
+      return;
+    }
+    if (messageLoopsRemaining > 0) {
+      server.send(409, "application/json", "{\"error\":\"Wait for the message to finish.\"}");
+      return;
+    }
+    if (slide != Slide::Quote) showQuote(quote);
     sendJsonStatus();
   });
   server.on("/api/v1/wifi/password", HTTP_GET, [] {
@@ -384,7 +433,7 @@ void setup() {
     WiFi.mode(WIFI_AP);
     WiFi.softAP(kDeviceName, kAccessPointPassword);
   }
-  configTime(19800, 0, "pool.ntp.org", "time.nist.gov");
+  configTime(kIndiaUtcOffsetSeconds, 0, "pool.ntp.org", "time.nist.gov");
   if (!LittleFS.begin(true)) {
     Serial.println("LittleFS: mount failed");
   }
@@ -407,10 +456,15 @@ void loop() {
   server.handleClient();
   refreshNetworkServices();
   const bool animationFinished = matrix.displayAnimate();
-  if (animationFinished && weatherShowing) {
-    weatherShowing = false;
-    clockStartedAt = millis();
-    showClock(PA_SCROLL_LEFT);
+  if (animationFinished && slide != Slide::Clock) {
+    const char *quote = slide == Slide::Weather ? dailyQuote() : nullptr;
+    if (quote) {
+      showQuote(quote);
+    } else {
+      slide = Slide::Clock;
+      clockStartedAt = millis();
+      showClock(PA_SCROLL_LEFT);
+    }
   } else if (animationFinished && messageLoopsRemaining > 0) {
     messageLoopsRemaining--;
     if (messageLoopsRemaining > 0) showBoardMessage();
