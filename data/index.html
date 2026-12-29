@@ -416,10 +416,10 @@ async function refresh() {
   }
 }
 
-async function sendAction(path, { body, optimistic, start, success }) {
+async function sendAction(path, { body, optimistic, success }) {
   if (!startAction()) return;
   const rollback = optimistic?.();
-  setFeedback(start);
+  setFeedback('');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   const options = { method: 'POST' };
@@ -437,7 +437,7 @@ async function sendAction(path, { body, optimistic, start, success }) {
       return;
     }
     renderStatus(await response.json());
-    setFeedback(success, false, 3500);
+    if (success) setFeedback(success, false, 3500);
   } catch {
     rollback?.();
     connection(false);
@@ -464,7 +464,7 @@ wifiButton.addEventListener('click', async () => {
 
   if (!startAction()) return;
   wifiButton.disabled = true;
-  setFeedback('Loading…');
+  setFeedback('');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
@@ -490,10 +490,10 @@ wifiButton.addEventListener('click', async () => {
   }
 });
 byId('show-quote').addEventListener('click', () => {
-  sendAction('display/quote', { start: 'Showing quote…', success: 'Quote sent.' });
+  sendAction('display/quote', { success: 'Quote sent.' });
 });
 byId('weather').addEventListener('click', () => {
-  sendAction('display/weather', { start: 'Showing weather…', success: 'Weather sent.' });
+  sendAction('display/weather', { success: 'Weather sent.' });
 });
 byId('led-button').addEventListener('checkedchange', event => {
   if (pending) {
@@ -503,8 +503,6 @@ byId('led-button').addEventListener('checkedchange', event => {
   const enabled = event.detail.value;
   const previous = byId('led-button').checked;
   sendAction('led', {
-    start: enabled ? 'Turning LED on…' : 'Turning LED off…',
-    success: 'LED updated.',
     optimistic() {
       byId('led-state').textContent = enabled ? 'On' : 'Off';
       return () => renderLed(previous);
@@ -518,8 +516,6 @@ byId('message-form').addEventListener('submit', event => {
   const loops = Number(byId('message-loops').value);
   sendAction('display/message', {
     body: { message, loops },
-    start: 'Showing message…',
-    success: 'Message sent.',
     optimistic() {
       const preview = byId('message');
       const previous = preview.textContent;
