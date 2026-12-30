@@ -3,7 +3,7 @@
   <desc id="mb-description">Four red dot-matrix panels light up to show 04:58 PM.</desc>
   <style>
     @media (prefers-reduced-motion: no-preference) {
-      .glyph {
+      #mb-clock-glyphs > .glyph {
         animation: milluboard-wake 400ms ease-out both;
         animation-delay: var(--delay, 0ms);
       }
@@ -52,8 +52,8 @@
     <rect width="128" height="32" fill="url(#mb-grid)"/>
     <path d="M32 0V32M64 0V32M96 0V32" stroke="#100b0e" stroke-width=".56"/>
 
-    <g fill="url(#mb-lit)" filter="url(#mb-glow)">
-      <g id="mb-zero" class="glyph">
+    <g id="mb-clock-glyphs" fill="url(#mb-lit)" filter="url(#mb-glow)">
+      <g class="glyph" data-column="3">
         <circle cx="14" cy="2" r="1.49"/>
         <circle cx="18" cy="2" r="1.49"/>
         <circle cx="22" cy="2" r="1.49"/>
@@ -71,7 +71,7 @@
         <circle cx="18" cy="26" r="1.49"/>
         <circle cx="22" cy="26" r="1.49"/>
       </g>
-      <g id="mb-four" class="glyph" style="--delay: 35ms">
+      <g class="glyph" data-column="7" style="--delay: 35ms">
         <circle cx="30" cy="2" r="1.49"/>
         <circle cx="38" cy="2" r="1.49"/>
         <circle cx="30" cy="6" r="1.49"/>
@@ -85,11 +85,11 @@
         <circle cx="38" cy="22" r="1.49"/>
         <circle cx="38" cy="26" r="1.49"/>
       </g>
-      <g id="mb-colon" class="glyph" style="--delay: 70ms">
+      <g class="glyph" data-column="11" style="--delay: 70ms">
         <circle cx="46" cy="10" r="1.49"/>
         <circle cx="46" cy="22" r="1.49"/>
       </g>
-      <g id="mb-five" class="glyph" style="--delay: 105ms">
+      <g class="glyph" data-column="13" style="--delay: 105ms">
         <circle cx="54" cy="2" r="1.49"/>
         <circle cx="58" cy="2" r="1.49"/>
         <circle cx="62" cy="2" r="1.49"/>
@@ -104,7 +104,7 @@
         <circle cx="58" cy="26" r="1.49"/>
         <circle cx="62" cy="26" r="1.49"/>
       </g>
-      <g id="mb-eight" class="glyph" style="--delay: 140ms">
+      <g class="glyph" data-column="17" style="--delay: 140ms">
         <circle cx="70" cy="2" r="1.49"/>
         <circle cx="74" cy="2" r="1.49"/>
         <circle cx="78" cy="2" r="1.49"/>
@@ -123,7 +123,7 @@
         <circle cx="74" cy="26" r="1.49"/>
         <circle cx="78" cy="26" r="1.49"/>
       </g>
-      <g id="mb-p" class="glyph" style="--delay: 175ms">
+      <g class="glyph" data-column="23" style="--delay: 175ms">
         <circle cx="94" cy="2" r="1.49"/>
         <circle cx="98" cy="2" r="1.49"/>
         <circle cx="102" cy="2" r="1.49"/>
@@ -138,7 +138,7 @@
         <circle cx="94" cy="22" r="1.49"/>
         <circle cx="94" cy="26" r="1.49"/>
       </g>
-      <g id="mb-m" class="glyph" style="--delay: 210ms">
+      <g class="glyph" data-column="27" style="--delay: 210ms">
         <circle cx="110" cy="2" r="1.49"/>
         <circle cx="118" cy="2" r="1.49"/>
         <circle cx="110" cy="6" r="1.49"/>

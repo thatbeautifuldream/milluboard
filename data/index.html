@@ -215,7 +215,7 @@
 <body>
 <main>
   <header>
-    <h1><img class="board-logo" src="/ui/milluboard-trinket.svg" alt="MilluBoard" width="132" height="36"></h1>
+    <h1 id="board-brand" aria-label="MilluBoard">MilluBoard</h1>
     <span id="connection" role="status">Connecting</span>
   </header>
   <div class="grid">
@@ -346,17 +346,70 @@
 const zone = 'Asia/Kolkata';
 const dateFormat = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long', month: 'long', day: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+// The LED glyphs use the same column bitmaps as the firmware's compact display font.
+const clockFont = {
+  '0': [0x7f, 0x41, 0x7f], '1': [0x00, 0x7f, 0x00], '2': [0x79, 0x49, 0x4f],
+  '3': [0x49, 0x49, 0x7f], '4': [0x0f, 0x08, 0x7f], '5': [0x4f, 0x49, 0x79],
+  '6': [0x7f, 0x49, 0x79], '7': [0x01, 0x01, 0x7f], '8': [0x7f, 0x49, 0x7f],
+  '9': [0x4f, 0x49, 0x7f], ':': [0x24],
+  A: [0x7f, 0x09, 0x7f], P: [0x7f, 0x09, 0x0f], M: [0x7f, 0x06, 0x7f],
+};
+const svgNamespace = 'http://www.w3.org/2000/svg';
+let boardClockGlyphs = [];
+let timeUpdateTimer;
+
+function renderBoardClock(readout) {
+  boardClockGlyphs.forEach((glyph, index) => {
+    const start = Number(glyph.dataset.column);
+    const dots = document.createDocumentFragment();
+    clockFont[readout[index]].forEach((bits, column) => {
+      for (let row = 0; row < 7; row++) {
+        if (!(bits & (1 << row))) continue;
+        const dot = document.createElementNS(svgNamespace, 'circle');
+        dot.setAttribute('cx', (start + column) * 4 + 2);
+        dot.setAttribute('cy', row * 4 + 2);
+        dot.setAttribute('r', '1.49');
+        dots.append(dot);
+      }
+    });
+    glyph.replaceChildren(dots);
+  });
+}
+
+async function loadBoardClock() {
+  try {
+    const response = await fetch('/ui/milluboard-trinket.svg');
+    if (!response.ok) return;
+    const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement;
+    if (svg.namespaceURI !== svgNamespace || svg.localName !== 'svg') return;
+    const clock = document.importNode(svg, true);
+    const glyphs = clock.querySelectorAll('#mb-clock-glyphs > [data-column]');
+    if (glyphs.length !== 7) return;
+    clock.classList.add('board-logo');
+    clock.setAttribute('aria-hidden', 'true');
+    boardClockGlyphs = glyphs;
+    updateTime();
+    byId('board-brand').replaceChildren(clock);
+  } catch {
+    // The heading still shows the board name if the SVG cannot load.
+  }
+}
+
 function updateTime() {
+  clearTimeout(timeUpdateTimer);
   const now = new Date();
   const [hour, minute] = timeFormat.format(now).split(':').map(Number);
+  const time = (hour % 12 || 12) + ':' + String(minute).padStart(2, '0');
+  const period = hour < 12 ? 'AM' : 'PM';
   document.querySelector('.weather').toggleAttribute('data-night', hour < 6 || hour >= 18);
   byId('date').textContent = dateFormat.format(now);
-  byId('time').textContent = (hour % 12 || 12) + ':' + String(minute).padStart(2, '0');
-  byId('period').textContent = hour < 12 ? 'AM' : 'PM';
+  byId('time').textContent = time;
+  byId('period').textContent = period;
+  renderBoardClock(time.padStart(5, '0') + period);
   const dial = document.querySelector('.dial');
   dial.style.setProperty('--hour', (hour * 30 + minute / 2) + 'deg');
   dial.style.setProperty('--minute', (minute * 6) + 'deg');
-  setTimeout(updateTime, 60000 - now.getTime() % 60000);
+  timeUpdateTimer = setTimeout(updateTime, 60000 - now.getTime() % 60000);
 }
 const byId = id => document.getElementById(id);
 let pending = false;
@@ -566,6 +619,7 @@ byId('message-form').addEventListener('submit', event => {
   });
 });
 updateTime();
+loadBoardClock();
 refresh();
 setInterval(refresh, 10000);
 </script>
