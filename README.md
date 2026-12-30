@@ -2,6 +2,8 @@
 
 > A tiny self-hosted display for your home.
 
+<img width="360" alt="MilluBoard’s red LED clock displaying 04:58 PM" src="docs/images/milluboard-trinket.svg" />
+
 MilluBoard runs a clock and scrolling status display on an ESP32 and a MAX7219 LED matrix. The ESP32 serves the dashboard and JSON API directly over Wi-Fi; no separate server is required.
 
 <p>

@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 59" role="img" aria-labelledby="mb-title mb-description">
+  <title id="mb-title">MilluBoard LED clock</title>
+  <desc id="mb-description">Four red dot-matrix panels light up to show 04:58 PM.</desc>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .glyph {
+        animation: milluboard-wake 400ms ease-out both;
+        animation-delay: var(--delay, 0ms);
+      }
+      @keyframes milluboard-wake {
+        0% { opacity: 0; }
+        24% { opacity: .46; }
+        38% { opacity: .22; }
+        64% { opacity: 1; }
+        100% { opacity: .94; }
+      }
+    }
+  </style>
+  <defs>
+    <linearGradient id="mb-case" x2="0" y2="1">
+      <stop stop-color="#575052"/>
+      <stop offset=".13" stop-color="#2f292b"/>
+      <stop offset="1" stop-color="#120e10"/>
+    </linearGradient>
+    <linearGradient id="mb-face" x2=".15" y2="1">
+      <stop stop-color="#352a2c"/>
+      <stop offset=".48" stop-color="#23191c"/>
+      <stop offset="1" stop-color="#1a1215"/>
+    </linearGradient>
+    <radialGradient id="mb-unlit" cx=".34" cy=".28" r=".74">
+      <stop stop-color="#685451"/>
+      <stop offset=".56" stop-color="#4a3738"/>
+      <stop offset="1" stop-color="#332428"/>
+    </radialGradient>
+    <radialGradient id="mb-lit" cx=".38" cy=".32" r=".69">
+      <stop stop-color="#fff6d3"/>
+      <stop offset=".42" stop-color="#ffc577"/>
+      <stop offset=".72" stop-color="#ff6241"/>
+      <stop offset="1" stop-color="#d81721"/>
+    </radialGradient>
+    <pattern id="mb-grid" patternUnits="userSpaceOnUse" width="4" height="4">
+      <circle cx="2" cy="2" r="1.45" fill="url(#mb-unlit)"/>
+    </pattern>
+    <filter id="mb-shadow" x="-15%" y="-100%" width="130%" height="300%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="2.3"/>
+    </filter>
+    <filter id="mb-glow" x="-15%" y="-40%" width="130%" height="180%" color-interpolation-filters="sRGB">
+      <feFlood flood-color="#ff211b" flood-opacity=".94" result="red"/>
+      <feComposite in="red" in2="SourceAlpha" operator="in"/>
+      <feGaussianBlur stdDeviation="1.16" result="halo"/>
+      <feMerge>
+        <feMergeNode in="halo"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <path d="M9 44 138 49 145 53 19 51Z" fill="#180b10" opacity=".38" filter="url(#mb-shadow)"/>
+  <g transform="matrix(1 .038 -.045 1 12 9)">
+    <path d="M-2 30H130L134 33V35L131 37H2L-2 34Z" fill="#130f12"/>
+    <path d="M130 0 134 3V35L130 34Z" fill="#291e21" stroke="#160f12" stroke-width=".45"/>
+    <rect x="-2" y="-2" width="134" height="36" rx="1.8" fill="url(#mb-case)" stroke="#1c1418" stroke-width=".6"/>
+    <rect x="-.4" y="-.4" width="128.8" height="32.8" rx=".6" fill="url(#mb-face)" stroke="#0e0a0d" stroke-width=".6"/>
+    <rect width="128" height="32" fill="url(#mb-grid)"/>
+    <path d="M32 0V32M64 0V32M96 0V32" stroke="#100b0e" stroke-width=".56"/>
+    <path d="M.2-1.18H129.5" stroke="#95827b" stroke-opacity=".54" stroke-width=".46" stroke-linecap="round"/>
+
+    <g fill="url(#mb-lit)" filter="url(#mb-glow)">
+      <g id="mb-zero" class="glyph">
+        <circle cx="14" cy="2" r="1.49"/>
+        <circle cx="18" cy="2" r="1.49"/>
+        <circle cx="22" cy="2" r="1.49"/>
+        <circle cx="14" cy="6" r="1.49"/>
+        <circle cx="22" cy="6" r="1.49"/>
+        <circle cx="14" cy="10" r="1.49"/>
+        <circle cx="22" cy="10" r="1.49"/>
+        <circle cx="14" cy="14" r="1.49"/>
+        <circle cx="22" cy="14" r="1.49"/>
+        <circle cx="14" cy="18" r="1.49"/>
+        <circle cx="22" cy="18" r="1.49"/>
+        <circle cx="14" cy="22" r="1.49"/>
+        <circle cx="22" cy="22" r="1.49"/>
+        <circle cx="14" cy="26" r="1.49"/>
+        <circle cx="18" cy="26" r="1.49"/>
+        <circle cx="22" cy="26" r="1.49"/>
+      </g>
+      <g id="mb-four" class="glyph" style="--delay: 35ms">
+        <circle cx="30" cy="2" r="1.49"/>
+        <circle cx="38" cy="2" r="1.49"/>
+        <circle cx="30" cy="6" r="1.49"/>
+        <circle cx="38" cy="6" r="1.49"/>
+        <circle cx="30" cy="10" r="1.49"/>
+        <circle cx="38" cy="10" r="1.49"/>
+        <circle cx="30" cy="14" r="1.49"/>
+        <circle cx="34" cy="14" r="1.49"/>
+        <circle cx="38" cy="14" r="1.49"/>
+        <circle cx="38" cy="18" r="1.49"/>
+        <circle cx="38" cy="22" r="1.49"/>
+        <circle cx="38" cy="26" r="1.49"/>
+      </g>
+      <g id="mb-colon" class="glyph" style="--delay: 70ms">
+        <circle cx="46" cy="10" r="1.49"/>
+        <circle cx="46" cy="22" r="1.49"/>
+      </g>
+      <g id="mb-five" class="glyph" style="--delay: 105ms">
+        <circle cx="54" cy="2" r="1.49"/>
+        <circle cx="58" cy="2" r="1.49"/>
+        <circle cx="62" cy="2" r="1.49"/>
+        <circle cx="54" cy="6" r="1.49"/>
+        <circle cx="54" cy="10" r="1.49"/>
+        <circle cx="54" cy="14" r="1.49"/>
+        <circle cx="58" cy="14" r="1.49"/>
+        <circle cx="62" cy="14" r="1.49"/>
+        <circle cx="62" cy="18" r="1.49"/>
+        <circle cx="62" cy="22" r="1.49"/>
+        <circle cx="54" cy="26" r="1.49"/>
+        <circle cx="58" cy="26" r="1.49"/>
+        <circle cx="62" cy="26" r="1.49"/>
+      </g>
+      <g id="mb-eight" class="glyph" style="--delay: 140ms">
+        <circle cx="70" cy="2" r="1.49"/>
+        <circle cx="74" cy="2" r="1.49"/>
+        <circle cx="78" cy="2" r="1.49"/>
+        <circle cx="70" cy="6" r="1.49"/>
+        <circle cx="78" cy="6" r="1.49"/>
+        <circle cx="70" cy="10" r="1.49"/>
+        <circle cx="78" cy="10" r="1.49"/>
+        <circle cx="70" cy="14" r="1.49"/>
+        <circle cx="74" cy="14" r="1.49"/>
+        <circle cx="78" cy="14" r="1.49"/>
+        <circle cx="70" cy="18" r="1.49"/>
+        <circle cx="78" cy="18" r="1.49"/>
+        <circle cx="70" cy="22" r="1.49"/>
+        <circle cx="78" cy="22" r="1.49"/>
+        <circle cx="70" cy="26" r="1.49"/>
+        <circle cx="74" cy="26" r="1.49"/>
+        <circle cx="78" cy="26" r="1.49"/>
+      </g>
+      <g id="mb-p" class="glyph" style="--delay: 175ms">
+        <circle cx="94" cy="2" r="1.49"/>
+        <circle cx="98" cy="2" r="1.49"/>
+        <circle cx="102" cy="2" r="1.49"/>
+        <circle cx="94" cy="6" r="1.49"/>
+        <circle cx="102" cy="6" r="1.49"/>
+        <circle cx="94" cy="10" r="1.49"/>
+        <circle cx="102" cy="10" r="1.49"/>
+        <circle cx="94" cy="14" r="1.49"/>
+        <circle cx="98" cy="14" r="1.49"/>
+        <circle cx="102" cy="14" r="1.49"/>
+        <circle cx="94" cy="18" r="1.49"/>
+        <circle cx="94" cy="22" r="1.49"/>
+        <circle cx="94" cy="26" r="1.49"/>
+      </g>
+      <g id="mb-m" class="glyph" style="--delay: 210ms">
+        <circle cx="110" cy="2" r="1.49"/>
+        <circle cx="118" cy="2" r="1.49"/>
+        <circle cx="110" cy="6" r="1.49"/>
+        <circle cx="114" cy="6" r="1.49"/>
+        <circle cx="118" cy="6" r="1.49"/>
+        <circle cx="110" cy="10" r="1.49"/>
+        <circle cx="114" cy="10" r="1.49"/>
+        <circle cx="118" cy="10" r="1.49"/>
+        <circle cx="110" cy="14" r="1.49"/>
+        <circle cx="118" cy="14" r="1.49"/>
+        <circle cx="110" cy="18" r="1.49"/>
+        <circle cx="118" cy="18" r="1.49"/>
+        <circle cx="110" cy="22" r="1.49"/>
+        <circle cx="118" cy="22" r="1.49"/>
+        <circle cx="110" cy="26" r="1.49"/>
+        <circle cx="118" cy="26" r="1.49"/>
+      </g>
+    </g>
+  </g>
+</svg>
