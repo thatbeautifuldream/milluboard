@@ -70,8 +70,8 @@
     ::selection { background: #ffcb45; color: #111; }
     main { max-width: 1060px; padding: clamp(20px, 4vw, 52px) clamp(16px, 4vw, 40px); margin: auto; container-type: inline-size; }
     h1, h2, p, dl, dd { margin: 0; }
-    h1 { font-weight: 690; font-size: clamp(32px, 5cqi, 46px); letter-spacing: -.03em; line-height: 1; }
-    h1::after { content: '.'; color: var(--accent); }
+    header h1 { inline-size: clamp(144px, 24cqi, 236px); min-inline-size: 0; }
+    .board-logo { display: block; inline-size: 100%; block-size: auto; }
     h2, dt { font-size: 17px; font-weight: 550; letter-spacing: -.015em; }
     .row, header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     header { margin-bottom: 28px; }
@@ -215,7 +215,7 @@
 <body>
 <main>
   <header>
-    <h1>MilluBoard</h1>
+    <h1><img class="board-logo" src="/ui/milluboard-trinket.svg" alt="MilluBoard" width="152" height="59"></h1>
     <span id="connection" role="status">Connecting</span>
   </header>
   <div class="grid">
