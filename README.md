@@ -33,7 +33,7 @@ Browser / API / Scripts
 
 The dashboard follows your system's light or dark theme, reports live board status and recent clients, and lets you send temporary messages and toggle the onboard LED. The clock shows hours and minutes with AM/PM.
 
-After 30 seconds of clock time, the board automatically shows Bangalore’s temperature for five seconds, scrolls the daily quote once, then slides back to the clock. The quote changes at midnight IST. Tap **Show weather** or **Show quote** to display either on demand. The board refreshes the temperature from [Open-Meteo](https://open-meteo.com/) every 15 minutes.
+By default, after 30 seconds of clock time, the board automatically shows Bangalore’s temperature for five seconds, scrolls the daily quote once, then slides back to the clock. Set **Rotation interval** in the dashboard to change how long the clock stays up. The board saves this setting across restarts. The quote changes at midnight IST. Tap **Show weather** or **Show quote** to display either on demand. The board refreshes the temperature from [Open-Meteo](https://open-meteo.com/) every 15 minutes.
 
 ## Setup
 
@@ -81,6 +81,7 @@ Interactive API documentation is at `/docs`; the OpenAPI document is at `/openap
 | `POST` | `/api/v1/display/message` | Scroll a temporary message: `text/plain` plays once, or send JSON with `message` and `loops` (1–5). Message length: 1–80 bytes. |
 | `POST` | `/api/v1/led` | Toggle the onboard LED. |
 | `POST` | `/api/v1/display/weather` | Show Bangalore weather and the daily quote, then return to the clock. |
+| `POST` | `/api/v1/display/rotation` | Set the clock interval with a JSON number in seconds. Accepted values are 30, 60, 120, and 300. |
 | `POST` | `/api/v1/display/quote` | Scroll today’s quote once. |
 
 Read status or send a message from the local network:

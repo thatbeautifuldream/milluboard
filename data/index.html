@@ -164,6 +164,11 @@
     dd { font-size: clamp(26px,4.3cqi,44px); line-height: 1; font-weight: 570; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
     .quote { grid-column: 1 / -1; background: light-dark(#d9eddd, #23392d); }
     .quote button { align-self: start; }
+    .rotation { grid-column: 1 / -1; }
+    .rotation .row { flex-wrap: wrap; }
+    .rotation p { color: var(--muted); }
+    .rotation ui-segmented-control { max-inline-size: 100%; }
+    .rotation ui-segmented-control-item { width: auto; padding-inline: clamp(8px, 2cqi, 16px); border-radius: 99px; white-space: nowrap; }
     #daily-quote { font-size: clamp(24px, 4cqi, 38px); line-height: 1.15; min-block-size: 2lh; text-wrap: pretty; }
     .network { grid-column: 1 / -1; }
     .network .row > div { flex: 1; min-width: 0; }
@@ -301,6 +306,20 @@
       <p id="daily-quote">—</p>
       <ui-button><button id="show-quote" type="button">Show quote</button></ui-button>
     </section>
+    <section class="tile rotation">
+      <div class="row">
+        <div>
+          <h2>Rotation interval</h2>
+          <p id="rotation-description">Clock time before weather and the quote repeat.</p>
+        </div>
+        <ui-segmented-control id="rotation-interval" aria-label="Rotation interval" aria-describedby="rotation-description" default-value="30" disabled>
+          <ui-segmented-control-item value="30">30 sec</ui-segmented-control-item>
+          <ui-segmented-control-item value="60">1 min</ui-segmented-control-item>
+          <ui-segmented-control-item value="120">2 min</ui-segmented-control-item>
+          <ui-segmented-control-item value="300">5 min</ui-segmented-control-item>
+        </ui-segmented-control>
+      </div>
+    </section>
     <dl>
       <div class="tile"><dt>Uptime</dt><dd id="uptime">—</dd></div>
       <div class="tile"><dt>Free memory</dt><dd id="heap">—</dd></div>
@@ -343,6 +362,7 @@ const byId = id => document.getElementById(id);
 let pending = false;
 let statusRequest;
 let feedbackTimer;
+const rotationInterval = byId('rotation-interval');
 
 function formatUptime(ms) {
   const seconds = Math.floor(ms / 1000);
@@ -375,6 +395,10 @@ function renderStatus(status) {
   renderLed(status.led);
   byId('led-button').disabled = false;
   byId('network-address').textContent = `${status.hostname} · ${status.ip}`;
+  if (Number.isInteger(status.rotation_seconds)) {
+    rotationInterval.disabled = false;
+    rotationInterval.value = String(status.rotation_seconds);
+  }
 }
 
 function setFeedback(message, isError = false, hideAfter = 0) {
@@ -491,6 +515,19 @@ wifiButton.addEventListener('click', async () => {
 });
 byId('show-quote').addEventListener('click', () => {
   sendAction('display/quote', { success: 'Quote sent.' });
+});
+rotationInterval.addEventListener('valuechange', event => {
+  const { value, reason, source } = event.detail;
+  if (reason === 'imperative' && source !== 'agent') return;
+  if (pending) {
+    event.preventDefault();
+    return;
+  }
+  const previous = rotationInterval.value;
+  sendAction('display/rotation', {
+    body: Number(value),
+    optimistic: () => () => { rotationInterval.value = previous; },
+  });
 });
 byId('weather').addEventListener('click', () => {
   sendAction('display/weather', { success: 'Weather sent.' });

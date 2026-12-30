@@ -3,6 +3,7 @@
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <MD_Parola.h>
+#include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -22,7 +23,7 @@ constexpr uint8_t kMatrixChipSelectPin = 15; // CS
 constexpr uint8_t kMatrixModuleCount = 4;
 constexpr uint32_t kMessageDisplayDurationMs = 10000;
 constexpr uint8_t kMaxMessageLoops = 5;
-constexpr uint32_t kClockDurationMs = 30000;
+constexpr uint16_t kDefaultClockSeconds = 30;
 constexpr uint16_t kWeatherDurationMs = 5000;
 constexpr uint32_t kWeatherRefreshMs = 15 * 60 * 1000;
 constexpr uint32_t kWeatherRetryMs = 60 * 1000;
@@ -78,6 +79,8 @@ bool bootBannerPending = true;
 enum class Slide { Clock, Weather, Quote };
 Slide slide = Slide::Clock;
 uint32_t clockStartedAt = 0;
+uint16_t clockSeconds = kDefaultClockSeconds;
+Preferences rotationSettings;
 std::atomic<int> bangaloreTemperature{kNoTemperature};
 MD_Parola matrix(MD_MAX72XX::FC16_HW, kMatrixDataPin, kMatrixClockPin,
                  kMatrixChipSelectPin, kMatrixModuleCount);
@@ -189,7 +192,7 @@ void updateDisplayContent() {
   if (messageLoopsRemaining > 0 || slide != Slide::Clock || !matrix.getZoneStatus(0)) return;
   if (messageDisplayUntil != 0 && millis() < messageDisplayUntil) return;
   if (messageDisplayUntil != 0) clockStartedAt = millis();
-  if (millis() - clockStartedAt >= kClockDurationMs) {
+  if (millis() - clockStartedAt >= clockSeconds * 1000UL) {
     const int temperature = bangaloreTemperature.load();
     if (temperature != kNoTemperature) {
       showWeather(temperature);
@@ -225,7 +228,7 @@ bool parseMessageRequest(String &message, uint8_t &loops) {
   return message.length() >= 1 && message.length() <= 80 && loops >= 1 && loops <= kMaxMessageLoops;
 }
 
-const char kOpenApi[] PROGMEM = R"JSON({"openapi":"3.0.3","info":{"title":"MilluBoard API","version":"1.0.0","description":"Open HTTP API for a trusted local network."},"servers":[{"url":"/"}],"paths":{"/api/v1/status":{"get":{"summary":"Get device status","responses":{"200":{"description":"Current status"}}}},"/api/v1/display/message":{"post":{"summary":"Show a temporary display message","requestBody":{"required":true,"content":{"text/plain":{"schema":{"type":"string","minLength":1,"maxLength":80}},"application/json":{"schema":{"type":"object","required":["message"],"properties":{"message":{"type":"string","minLength":1,"maxLength":80},"loops":{"type":"integer","minimum":1,"maximum":5}}}}}},"responses":{"200":{"description":"Updated status"},"400":{"description":"Invalid message"}}}},"/api/v1/led":{"post":{"summary":"Toggle the onboard LED","responses":{"200":{"description":"Updated status"}}}},"/api/v1/display/weather":{"post":{"summary":"Show Bangalore weather, then the daily quote","responses":{"200":{"description":"Updated status"},"409":{"description":"Message playing"},"503":{"description":"Weather unavailable"}}}},"/api/v1/display/quote":{"post":{"summary":"Show the daily quote once","responses":{"200":{"description":"Updated status"},"409":{"description":"Message playing"},"503":{"description":"Clock not synchronized"}}}}}})JSON";
+const char kOpenApi[] PROGMEM = R"JSON({"openapi":"3.0.3","info":{"title":"MilluBoard API","version":"1.0.0","description":"Open HTTP API for a trusted local network."},"servers":[{"url":"/"}],"paths":{"/api/v1/status":{"get":{"summary":"Get device status","responses":{"200":{"description":"Current status"}}}},"/api/v1/display/message":{"post":{"summary":"Show a temporary display message","requestBody":{"required":true,"content":{"text/plain":{"schema":{"type":"string","minLength":1,"maxLength":80}},"application/json":{"schema":{"type":"object","required":["message"],"properties":{"message":{"type":"string","minLength":1,"maxLength":80},"loops":{"type":"integer","minimum":1,"maximum":5}}}}}},"responses":{"200":{"description":"Updated status"},"400":{"description":"Invalid message"}}}},"/api/v1/led":{"post":{"summary":"Toggle the onboard LED","responses":{"200":{"description":"Updated status"}}}},"/api/v1/display/weather":{"post":{"summary":"Show Bangalore weather, then the daily quote","responses":{"200":{"description":"Updated status"},"409":{"description":"Message playing"},"503":{"description":"Weather unavailable"}}}},"/api/v1/display/quote":{"post":{"summary":"Show the daily quote once","responses":{"200":{"description":"Updated status"},"409":{"description":"Message playing"},"503":{"description":"Clock not synchronized"}}}},"/api/v1/display/rotation":{"post":{"summary":"Set the time the clock shows between rotations","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"integer","enum":[30,60,120,300]}}}},"responses":{"200":{"description":"Updated status"},"400":{"description":"Unsupported interval"},"500":{"description":"Setting could not be saved"}}}}}})JSON";
 const char kDocsPage[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8"><title>MilluBoard API Docs</title></head><body><script id="api-reference" data-url="/openapi.json"></script><script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script></body></html>)HTML";
 
 bool validTextBody(String &value) {
@@ -286,6 +289,7 @@ void sendJsonStatus() {
   json += F(",\"temperature_c\":");
   json += temperature == kNoTemperature ? String("null") : String(temperature);
   json += F(",\"weather_showing\":"); json += slide == Slide::Weather ? F("true") : F("false");
+  json += F(",\"rotation_seconds\":"); json += clockSeconds;
   json += F(",\"quote_showing\":"); json += slide == Slide::Quote ? F("true") : F("false");
   json += F(",\"daily_quote\":");
   if (const char *quote = dailyQuote()) {
@@ -313,6 +317,24 @@ void configureRoutes() {
   server.serveStatic("/fonts/", LittleFS, "/fonts/");
   server.serveStatic("/ui/", LittleFS, "/ui/");
   server.on("/api/v1/status", HTTP_GET, sendJsonStatus);
+  server.on("/api/v1/display/rotation", HTTP_POST, [] {
+    String value = server.arg("plain");
+    value.trim();
+    if (value != "30" && value != "60" && value != "120" && value != "300") {
+      server.send(400, "application/json", "{\"error\":\"Choose 30, 60, 120, or 300 seconds.\"}");
+      return;
+    }
+    const uint16_t seconds = value.toInt();
+    if (seconds != clockSeconds) {
+      if (!rotationSettings.putUShort("clock-seconds", seconds)) {
+        server.send(500, "application/json", "{\"error\":\"Could not save the rotation interval.\"}");
+        return;
+      }
+      clockSeconds = seconds;
+      clockStartedAt = millis();
+    }
+    sendJsonStatus();
+  });
   server.on("/api/v1/display/weather", HTTP_POST, [] {
     const int temperature = bangaloreTemperature.load();
     if (temperature == kNoTemperature) {
@@ -406,6 +428,9 @@ void refreshNetworkServices() {
 
 void setup() {
   Serial.begin(115200);
+  if (rotationSettings.begin("rotation", false)) {
+    clockSeconds = rotationSettings.getUShort("clock-seconds", kDefaultClockSeconds);
+  }
   const char *requiredHeaders[] = {"Content-Type", "Content-Length"};
   server.collectHeaders(requiredHeaders, 2);
   pinMode(kLedPin, OUTPUT);
