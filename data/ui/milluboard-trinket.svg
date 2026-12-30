@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 59" role="img" aria-labelledby="mb-title mb-description">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 132 36" role="img" aria-labelledby="mb-title mb-description">
   <title id="mb-title">MilluBoard LED clock</title>
   <desc id="mb-description">Four red dot-matrix panels light up to show 04:58 PM.</desc>
   <style>
@@ -17,11 +17,6 @@
     }
   </style>
   <defs>
-    <linearGradient id="mb-case" x2="0" y2="1">
-      <stop stop-color="#575052"/>
-      <stop offset=".13" stop-color="#2f292b"/>
-      <stop offset="1" stop-color="#120e10"/>
-    </linearGradient>
     <linearGradient id="mb-face" x2=".15" y2="1">
       <stop stop-color="#352a2c"/>
       <stop offset=".48" stop-color="#23191c"/>
@@ -41,9 +36,6 @@
     <pattern id="mb-grid" patternUnits="userSpaceOnUse" width="4" height="4">
       <circle cx="2" cy="2" r="1.45" fill="url(#mb-unlit)"/>
     </pattern>
-    <filter id="mb-shadow" x="-15%" y="-100%" width="130%" height="300%" color-interpolation-filters="sRGB">
-      <feGaussianBlur stdDeviation="2.3"/>
-    </filter>
     <filter id="mb-glow" x="-15%" y="-40%" width="130%" height="180%" color-interpolation-filters="sRGB">
       <feFlood flood-color="#ff211b" flood-opacity=".94" result="red"/>
       <feComposite in="red" in2="SourceAlpha" operator="in"/>
@@ -55,15 +47,10 @@
     </filter>
   </defs>
 
-  <path d="M9 44 138 49 145 53 19 51Z" fill="#180b10" opacity=".38" filter="url(#mb-shadow)"/>
-  <g transform="matrix(1 .038 -.045 1 12 9)">
-    <path d="M-2 30H130L134 33V35L131 37H2L-2 34Z" fill="#130f12"/>
-    <path d="M130 0 134 3V35L130 34Z" fill="#291e21" stroke="#160f12" stroke-width=".45"/>
-    <rect x="-2" y="-2" width="134" height="36" rx="1.8" fill="url(#mb-case)" stroke="#1c1418" stroke-width=".6"/>
+  <g>
     <rect x="-.4" y="-.4" width="128.8" height="32.8" rx=".6" fill="url(#mb-face)" stroke="#0e0a0d" stroke-width=".6"/>
     <rect width="128" height="32" fill="url(#mb-grid)"/>
     <path d="M32 0V32M64 0V32M96 0V32" stroke="#100b0e" stroke-width=".56"/>
-    <path d="M.2-1.18H129.5" stroke="#95827b" stroke-opacity=".54" stroke-width=".46" stroke-linecap="round"/>
 
     <g fill="url(#mb-lit)" filter="url(#mb-glow)">
       <g id="mb-zero" class="glyph">
